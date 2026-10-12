@@ -51,3 +51,8 @@ out/
 /workspace.json
 .obsidian/workspace.json
 /obsidian/workspace.json
+
+
+.env
+.env.*
+!.env.example
