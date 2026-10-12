@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: pickip
+      POSTGRES_USER: pickip
+      POSTGRES_PASSWORD: pickip_local
+      TZ: UTC
+    ports:
+      - "5432:5432"
+    volumes:
+      - pickip-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pickip -d pickip"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+volumes:
+  pickip-postgres-data:
