@@ -1,0 +1,113 @@
+### PICKIP Auth API
+### IntelliJ IDEA에서 각 요청 왼쪽의 실행 버튼을 눌러 테스트합니다.
+### 애플리케이션과 PostgreSQL이 먼저 실행되어 있어야 합니다.
+
+@baseUrl = http://localhost:8080
+@appRedirectUri = pickip://auth/callback
+
+### RFC 7636의 PKCE 테스트 값입니다. verifier와 challenge는 한 쌍입니다.
+@codeVerifier = dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
+@codeChallenge = E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+
+### 카카오 로그인 완료 후 pickip://auth/callback?code=... 에서 code 값을 붙여 넣습니다.
+@exchangeCode = paste-one-time-exchange-code-here
+
+### 1. Health check
+GET {{baseUrl}}/actuator/health
+Accept: application/json
+
+###
+
+### 2. 카카오 로그인 시작
+### Redirect를 따라가지 않고 Location 헤더에 있는 카카오 로그인 URL을 확인합니다.
+### 출력된 Kakao authorize URL을 브라우저에서 열어 로그인하세요.
+# @no-redirect
+GET {{baseUrl}}/api/v1/auth/oauth/kakao/authorize?appRedirectUri={{appRedirectUri}}&codeChallenge={{codeChallenge}}
+
+> {%
+    const location = response.headers.valueOf("Location");
+    client.log("Kakao authorize URL: " + location);
+
+    const stateMatch = location && location.match(/[?&]state=([^&]+)/);
+    if (stateMatch) {
+        client.global.set("oauthState", decodeURIComponent(stateMatch[1]));
+    }
+%}
+
+###
+
+### 3. 일회용 교환 코드로 PICKIP 토큰 발급
+### 위 exchangeCode 변수에 앱 callback URI에서 받은 code 값을 입력한 후 실행합니다.
+POST {{baseUrl}}/api/v1/auth/oauth/exchange
+Content-Type: application/json
+Accept: application/json
+
+{
+  "code": "{{exchangeCode}}",
+  "codeVerifier": "{{codeVerifier}}",
+  "deviceId": "intellij-http-client"
+}
+
+> {%
+    if (response.status === 200) {
+        client.global.set("accessToken", response.body.accessToken);
+        client.global.set("refreshToken", response.body.refreshToken);
+        client.log("Access Token과 Refresh Token을 저장했습니다.");
+    }
+%}
+
+###
+
+### 4. 현재 로그인 사용자 조회
+GET {{baseUrl}}/api/v1/auth/me
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+###
+
+### 5. Access Token 갱신
+### 성공하면 회전된 새 Refresh Token으로 전역 변수를 교체합니다.
+POST {{baseUrl}}/api/v1/auth/refresh
+Content-Type: application/json
+Accept: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+> {%
+    if (response.status === 200) {
+        client.global.set("accessToken", response.body.accessToken);
+        client.global.set("refreshToken", response.body.refreshToken);
+        client.log("회전된 Access Token과 Refresh Token을 저장했습니다.");
+    }
+%}
+
+###
+
+### 6. 로그아웃
+POST {{baseUrl}}/api/v1/auth/logout
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+###
+
+### 7. 로그아웃된 Refresh Token 재사용 확인 - 401 예상
+POST {{baseUrl}}/api/v1/auth/refresh
+Content-Type: application/json
+Accept: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+###
+
+### 8. 허용되지 않은 앱 Redirect URI 확인 - 400 예상
+# @no-redirect
+GET {{baseUrl}}/api/v1/auth/oauth/kakao/authorize?appRedirectUri=https://attacker.example/callback&codeChallenge={{codeChallenge}}
+Accept: application/json
+
