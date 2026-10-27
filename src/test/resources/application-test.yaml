@@ -2,3 +2,12 @@ spring:
   config:
     activate:
       on-profile: test
+
+pickip:
+  auth:
+    jwt-secret: dGVzdC1vbmx5LWp3dC1zaWduaW5nLXNlY3JldC1rZXktMzItYnl0ZXM=
+  oauth:
+    kakao:
+      client-id: test-kakao-client-id
+      client-secret: test-kakao-client-secret
+      redirect-uri: http://localhost/api/v1/auth/oauth/kakao/callback

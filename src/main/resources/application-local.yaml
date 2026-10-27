@@ -6,3 +6,11 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/pickip}
     username: ${DB_USERNAME:pickip}
     password: ${DB_PASSWORD:pickip_local}
+
+pickip:
+  auth:
+    jwt-secret: ${JWT_SECRET:bG9jYWwtb25seS1waWNraXAtand0LXNpZ25pbmcta2V5LTMyLWJ5dGVz}
+  oauth:
+    kakao:
+      client-id: ${KAKAO_CLIENT_ID:local-kakao-client-id}
+      client-secret: ${KAKAO_CLIENT_SECRET:local-kakao-client-secret}
