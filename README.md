@@ -99,46 +99,14 @@ Docker Desktop이 실행된 상태에서 테스트합니다.
 | `DB_URL` | PostgreSQL JDBC URL | `jdbc:postgresql://localhost:5432/pickip` |
 | `DB_USERNAME` | PostgreSQL username | `pickip` |
 | `DB_PASSWORD` | PostgreSQL password | `pickip_local` |
-| `JWT_SECRET` | Base64 encoded JWT signing key (32 bytes or longer) | local-only key |
-| `KAKAO_CLIENT_ID` | Kakao REST API key | local placeholder |
-| `KAKAO_CLIENT_SECRET` | Kakao Client Secret | local placeholder |
-| `KAKAO_REDIRECT_URI` | Backend Kakao callback URI | `http://localhost:8080/api/v1/auth/oauth/kakao/callback` |
-| `APP_REDIRECT_URI` | Allowed mobile app callback URI | `pickip://auth/callback` |
-
-운영용 JWT secret은 다음과 같이 생성할 수 있습니다.
-
-```bash
-openssl rand -base64 32
-```
-
-Kakao Developers에서 애플리케이션을 만든 후 Kakao Login을 활성화하고, REST API key와 Client Secret을 설정합니다. Redirect URI에는 `KAKAO_REDIRECT_URI`와 정확히 같은 값을 등록해야 합니다.
 
 필요한 환경변수의 예시는 `.env.example`에서 확인할 수 있습니다. Spring Boot는 `.env` 파일을 자동으로 읽지 않으므로, 값을 변경하려면 셸이나 IDE 실행 설정에 환경변수를 지정해야 합니다.
 
 실제 비밀번호나 외부 플랫폼 토큰이 들어 있는 `.env` 파일은 Git에 커밋하지 않습니다.
 
-## Authentication
+## Documentation
 
-현재는 Kakao Login만 지원합니다. 제공자 연동은 `SocialOAuthClient` 인터페이스로 분리되어 있어 이후 Naver 구현을 추가할 수 있습니다.
-
-모바일 로그인은 Authorization Code와 PKCE를 사용합니다.
-
-1. 앱이 PKCE verifier/challenge를 생성합니다.
-2. 앱이 `GET /api/v1/auth/oauth/kakao/authorize`를 호출합니다.
-3. 서버가 Kakao 로그인으로 이동시키고 callback에서 사용자 프로필을 확인합니다.
-4. 서버는 PICKIP 토큰 대신 짧게 만료되는 일회용 교환 코드만 앱 callback URI로 전달합니다.
-5. 앱이 `POST /api/v1/auth/oauth/exchange`에 교환 코드와 verifier를 보내 PICKIP 토큰을 받습니다.
-
-PICKIP Access Token은 15분 만료 JWT입니다. Refresh Token은 30일 만료 opaque token이며 원문은 응답 시 한 번만 전달하고 DB에는 SHA-256 해시만 저장합니다. 갱신할 때마다 기존 Refresh Token을 폐기하고 새 토큰으로 회전합니다.
-
-| Method | Endpoint | Authentication | Description |
-|---|---|---|---|
-| `GET` | `/api/v1/auth/oauth/{provider}/authorize` | Public | 소셜 로그인 시작 |
-| `GET` | `/api/v1/auth/oauth/{provider}/callback` | Public | 소셜 제공자 callback |
-| `POST` | `/api/v1/auth/oauth/exchange` | Public | 일회용 코드와 PICKIP 토큰 교환 |
-| `POST` | `/api/v1/auth/refresh` | Public | Refresh Token 회전 |
-| `POST` | `/api/v1/auth/logout` | Public | Refresh Token 폐기 |
-| `GET` | `/api/v1/auth/me` | Bearer Access Token | 현재 사용자 조회 |
+- [인증 설정 및 API 사용 방법](docs/authentication/README.md)
 
 ## Database Conventions
 
