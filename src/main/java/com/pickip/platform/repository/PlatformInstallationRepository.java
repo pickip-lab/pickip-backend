@@ -10,6 +10,9 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 
 public interface PlatformInstallationRepository extends JpaRepository<PlatformInstallation, Long> {
+    Optional<PlatformInstallation> findByProviderAndExternalWorkspaceId(
+            PlatformProvider provider, String externalWorkspaceId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select installation from PlatformInstallation installation where installation.provider = :provider and installation.externalWorkspaceId = :workspaceId")
     Optional<PlatformInstallation> findForUpdate(@Param("provider") PlatformProvider provider,

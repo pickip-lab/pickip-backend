@@ -19,4 +19,5 @@ pickip:
     slack:
       client-id: ${SLACK_CLIENT_ID:local-slack-client-id}
       client-secret: ${SLACK_CLIENT_SECRET:local-slack-client-secret}
+      signing-secret: ${SLACK_SIGNING_SECRET:local-slack-signing-secret}
       redirect-uri: ${SLACK_REDIRECT_URI:https://example.invalid/api/v1/platform-connections/slack/callback}

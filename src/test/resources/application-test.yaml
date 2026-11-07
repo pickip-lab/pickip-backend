@@ -16,4 +16,5 @@ pickip:
     slack:
       client-id: test-slack-client-id
       client-secret: test-slack-client-secret
+      signing-secret: test-slack-signing-secret
       redirect-uri: http://localhost/api/v1/platform-connections/slack/callback
