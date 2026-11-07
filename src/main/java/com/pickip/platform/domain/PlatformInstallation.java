@@ -1,0 +1,51 @@
+package com.pickip.platform.domain;
+
+import jakarta.persistence.*;
+import java.time.Instant;
+
+@Entity
+@Table(name = "platform_installations")
+public class PlatformInstallation {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20)
+    private PlatformProvider provider;
+    @Column(name = "external_workspace_id", nullable = false, length = 255)
+    private String externalWorkspaceId;
+    @Column(name = "external_workspace_name", nullable = false, length = 255)
+    private String externalWorkspaceName;
+    @Column(name = "encrypted_credential", nullable = false, columnDefinition = "text")
+    private String encryptedCredential;
+    @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20)
+    private ConnectionStatus status;
+    @Column(name = "connected_at", nullable = false)
+    private Instant connectedAt;
+    @Column(name = "disconnected_at")
+    private Instant disconnectedAt;
+
+    protected PlatformInstallation() {}
+
+    public PlatformInstallation(PlatformProvider provider, ConnectedWorkspace workspace,
+                                String encryptedCredential, Instant now) {
+        this.provider = provider;
+        this.externalWorkspaceId = workspace.workspaceId();
+        reconnect(workspace, encryptedCredential, now);
+    }
+
+    public void reconnect(ConnectedWorkspace workspace, String encryptedCredential, Instant now) {
+        this.externalWorkspaceName = workspace.workspaceName();
+        this.encryptedCredential = encryptedCredential;
+        this.status = ConnectionStatus.CONNECTED;
+        this.connectedAt = now;
+        this.disconnectedAt = null;
+    }
+
+    public void deactivate(Instant now) {
+        this.status = ConnectionStatus.DISCONNECTED;
+        this.encryptedCredential = "";
+        this.disconnectedAt = now;
+    }
+
+    public Long getId() { return id; }
+    public ConnectionStatus getStatus() { return status; }
+}
