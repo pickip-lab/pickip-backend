@@ -1,0 +1,14 @@
+@baseUrl = http://localhost:8080
+@accessToken = replace-with-pickip-access-token
+
+### Slack 연결 시작: Location으로 이동해 Slack 설치 승인
+GET {{baseUrl}}/api/v1/platform-connections/slack/authorize
+Authorization: Bearer {{accessToken}}
+
+### 내 연결 목록
+GET {{baseUrl}}/api/v1/platform-connections
+Authorization: Bearer {{accessToken}}
+
+### 연결 해제: 위 목록의 id를 사용
+DELETE {{baseUrl}}/api/v1/platform-connections/1
+Authorization: Bearer {{accessToken}}

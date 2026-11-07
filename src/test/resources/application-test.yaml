@@ -11,3 +11,9 @@ pickip:
       client-id: test-kakao-client-id
       client-secret: test-kakao-client-secret
       redirect-uri: http://localhost/api/v1/auth/oauth/kakao/callback
+  platform:
+    credential-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+    slack:
+      client-id: test-slack-client-id
+      client-secret: test-slack-client-secret
+      redirect-uri: http://localhost/api/v1/platform-connections/slack/callback
