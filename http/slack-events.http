@@ -1,0 +1,12 @@
+@baseUrl = http://localhost:8080
+@timestamp = replace-with-current-unix-seconds
+@signature = replace-with-v0-equals-hmac-sha256-signature-of-exact-body
+
+### 원본 body와 timestamp에 대한 Slack 서명이 필요합니다.
+### 서명 검증과 중복 처리는 ./gradlew test에서도 확인할 수 있습니다.
+POST {{baseUrl}}/api/v1/webhooks/slack/events
+Content-Type: application/json
+X-Slack-Request-Timestamp: {{timestamp}}
+X-Slack-Signature: {{signature}}
+
+{"type":"url_verification","challenge":"test-challenge"}

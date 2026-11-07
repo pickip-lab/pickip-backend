@@ -4,7 +4,7 @@ PICKIP 사용자 계정에 Slack Workspace를 연결합니다. 로그인에 쓰�
 
 ## 설정
 
-Slack 앱의 OAuth & Permissions에서 서버 callback 주소를 Redirect URL로 등록합니다. Slack은 HTTPS Redirect URL을 요구하므로 로컬 개발에서는 HTTPS 터널의 공개 주소를 `SLACK_REDIRECT_URI`에 설정합니다. `https://example.invalid/...`는 실행용 임시 값이며 실제 Slack 연결에는 사용할 수 없습니다. Slack 앱에 `reactions:read`, `channels:history`, `groups:history` bot scope를 설정하고, Event Subscriptions의 `reaction_added`는 후속 PR에서 연결합니다.
+Slack 앱의 OAuth & Permissions에서 서버 callback 주소를 Redirect URL로 등록합니다. Slack은 HTTPS Redirect URL을 요구하므로 로컬 개발에서는 HTTPS 터널의 공개 주소를 `SLACK_REDIRECT_URI`에 설정합니다. `https://example.invalid/...`는 실행용 임시 값이며 실제 Slack 연결에는 사용할 수 없습니다. Slack 앱에 `reactions:read`, `channels:history`, `groups:history` bot scope를 설정합니다. Event Subscriptions 설정은 [Slack Webhook 문서](../slack-webhook/README.md)를 참고합니다.
 
 | 환경변수 | 설명 |
 |---|---|

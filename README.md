@@ -109,6 +109,7 @@ Docker Desktop이 실행된 상태에서 테스트합니다.
 - [인증 설정 및 API 사용 방법](docs/authentication/README.md)
 - [Slack 플랫폼 연결 설정 및 API](docs/platform-connection/README.md)
 - [Reaction Rule 설정 및 API](docs/reaction-rules/README.md)
+- [Slack Webhook 수신 및 검증](docs/slack-webhook/README.md)
 - [Architecture Decision Records](docs/adr/README.md)
 
 ## Database Conventions
