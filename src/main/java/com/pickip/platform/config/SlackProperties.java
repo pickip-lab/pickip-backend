@@ -9,4 +9,6 @@ import org.springframework.validation.annotation.Validated;
 public record SlackProperties(@NotBlank String clientId, @NotBlank String clientSecret,
                               @NotBlank String signingSecret,
                               @NotBlank String redirectUri, @NotBlank String authorizationUri,
-                              @NotBlank String tokenUri, @NotBlank String botScopes) {}
+                              @NotBlank String tokenUri, @NotBlank String botScopes,
+                              @NotBlank String reactionsGetUri, @NotBlank String conversationInfoUri,
+                              @NotBlank String userInfoUri) {}

@@ -1,6 +1,6 @@
 # Slack Webhook 수신
 
-Slack Events API의 `reaction_added` 이벤트를 검증하고 수집 대기 기록으로 저장합니다. 이 PR은 Slack 원본 메시지를 조회하거나 보관함에 저장하지 않습니다.
+Slack Events API의 `reaction_added` 이벤트를 검증하고 수집 대기 기록으로 저장합니다. 이후 메시지 조회 및 저장 과정은 [Slack 메시지 수집](../message-capture/README.md)을 참고하세요.
 
 ## Slack 앱 설정
 
@@ -17,9 +17,9 @@ Slack Events API의 `reaction_added` 이벤트를 검증하고 수집 대기 기
 - `team_id`로 활성 설치를, `event.user`로 활성 사용자 연결을 찾습니다. `authorizations.user_id`와 메시지 작성자 `item_user`는 수집 소유자가 아닙니다.
 - 메시지 Reaction이며 해당 사용자의 규칙이 있으면 연결 ID와 카테고리를 수신함에 스냅샷으로 저장하고 `PENDING` 상태로 둡니다.
 - 파일 Reaction, 연결되지 않은 사용자, 등록되지 않은 Emoji, 비활성 연결 등의 이벤트는 `IGNORED`로 기록합니다. 나중에 규칙을 추가하더라도 같은 이벤트 재전송은 처리되지 않습니다.
-- 이 요청 중에는 Slack API로 원본 메시지를 가져오지 않습니다. `PENDING` 처리 및 보관함 저장은 다음 PR의 작업입니다.
+- 이 요청 중에는 Slack API로 원본 메시지를 가져오지 않습니다. 별도 수집 작업이 `PENDING` 이벤트를 처리합니다.
 
-현재 카테고리 선택 시점은 **이벤트가 서버에 처음 수신된 시점**입니다. Slack이 이벤트를 늦게 처음 전달하는 동안 규칙이 변경되면 Reaction 발생 시각의 과거 규칙과 다를 수 있습니다. 발생 시각 기준의 엄격한 규칙 적용이 필요할 경우 규칙 변경 이력과 이벤트 시각을 함께 관리해야 합니다. 이는 메시지 수집 구현 전에 결정할 사항입니다.
+현재 카테고리 선택 시점은 **이벤트가 서버에 처음 수신된 시점**입니다. Slack이 이벤트를 늦게 처음 전달하는 동안 규칙이 변경되면 Reaction 발생 시각의 과거 규칙과 다를 수 있습니다. 발생 시각 기준의 엄격한 규칙 적용에는 규칙 변경 이력과 이벤트 시각 관리가 추가로 필요합니다.
 
 Slack은 Events API 요청에 3초 안에 2xx 응답을 기대하며 실패하면 재전송합니다. 데이터베이스 장애 등으로 수신 기록에 실패하면 서버가 2xx를 반환하지 않아 재전송할 수 있습니다. [Slack Events API 문서](https://docs.slack.dev/apis/events-api/)
 
