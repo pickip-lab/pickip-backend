@@ -1,0 +1,26 @@
+@baseUrl = http://localhost:8080
+@accessToken = replace-with-pickip-access-token
+@connectionId = 1
+@ruleId = 1
+
+### 내 연결의 Reaction Rule 목록
+GET {{baseUrl}}/api/v1/platform-connections/{{connectionId}}/reaction-rules
+Authorization: Bearer {{accessToken}}
+
+### 등록: Slack 이벤트의 reaction 이름 사용
+POST {{baseUrl}}/api/v1/platform-connections/{{connectionId}}/reaction-rules
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"emoji":"white_check_mark","category":"DECISION"}
+
+### 전체 변경
+PUT {{baseUrl}}/api/v1/platform-connections/{{connectionId}}/reaction-rules/{{ruleId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"emoji":"bulb","category":"IDEA"}
+
+### 삭제
+DELETE {{baseUrl}}/api/v1/platform-connections/{{connectionId}}/reaction-rules/{{ruleId}}
+Authorization: Bearer {{accessToken}}
