@@ -16,18 +16,18 @@ public class CapturedMessageRepository {
 
     public CapturedMessageRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
-    public Long saveSnapshot(Long userId, PlatformProvider provider, PendingCapture event,
+    public Long saveSnapshot(Long userId, PlatformProvider provider, String workspaceName, PendingCapture event,
                              MessageSnapshot snapshot, Instant now) {
         Long id = jdbc.query("""
                 INSERT INTO captured_messages
-                    (user_id, connection_id, provider, workspace_id, channel_id, channel_name,
+                    (user_id, connection_id, provider, workspace_id, workspace_name, channel_id, channel_name,
                      message_ts, message_text, author_id, author_name, permalink,
                      message_created_at, captured_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (user_id, provider, workspace_id, channel_id, message_ts) DO NOTHING
                 RETURNING id
                 """, rs -> rs.next() ? rs.getLong(1) : null,
-                userId, event.connectionId(), provider.name(), event.workspaceId(), event.channelId(),
+                userId, event.connectionId(), provider.name(), event.workspaceId(), workspaceName, event.channelId(),
                 snapshot.channelName(), event.messageTs(), snapshot.text(), snapshot.authorId(),
                 snapshot.authorName(), snapshot.permalink(), atUtc(snapshot.createdAt()), atUtc(now));
         if (id != null) return id;

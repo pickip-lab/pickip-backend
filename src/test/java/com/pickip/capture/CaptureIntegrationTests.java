@@ -66,6 +66,8 @@ class CaptureIntegrationTests {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM captured_messages", Integer.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT message_text FROM captured_messages", String.class))
                 .isEqualTo("first version");
+        assertThat(jdbc.queryForObject("SELECT workspace_name FROM captured_messages", String.class))
+                .isEqualTo("Team");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM captured_message_categories", Integer.class)).isEqualTo(2);
         assertThat(jdbc.queryForList("SELECT category FROM captured_message_categories ORDER BY category", String.class))
                 .containsExactly("DECISION", "IDEA");
