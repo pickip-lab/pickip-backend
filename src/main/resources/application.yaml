@@ -49,4 +49,10 @@ pickip:
       redirect-uri: ${SLACK_REDIRECT_URI}
       authorization-uri: https://slack.com/oauth/v2/authorize
       token-uri: https://slack.com/api/oauth.v2.access
-      bot-scopes: reactions:read,channels:history,groups:history
+      bot-scopes: reactions:read,channels:history,groups:history,channels:read,groups:read,users:read
+      reactions-get-uri: https://slack.com/api/reactions.get
+      conversation-info-uri: https://slack.com/api/conversations.info
+      user-info-uri: https://slack.com/api/users.info
+  capture:
+    enabled: true
+    poll-interval: 5s
