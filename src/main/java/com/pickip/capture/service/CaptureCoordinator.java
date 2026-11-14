@@ -72,7 +72,8 @@ public class CaptureCoordinator {
             }
             String token = cipher.decrypt(installed.get().getEncryptedCredential());
             var snapshot = sources.get(connection.getProvider()).fetch(token, event.channelId(), event.messageTs());
-            persistence.capture(event, connection.getUserId(), connection.getProvider(), snapshot, clock.instant());
+            persistence.capture(event, connection.getUserId(), connection.getProvider(),
+                    connection.getExternalWorkspaceName(), snapshot, clock.instant());
         } catch (CaptureSourceException exception) {
             inbox.failed(event, exception.getErrorCode(), exception.isRetryable(), clock.instant());
             log.warn("Message capture failed for inbox event {}: {}", event.eventId(), exception.getErrorCode());

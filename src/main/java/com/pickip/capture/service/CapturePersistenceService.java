@@ -21,10 +21,10 @@ public class CapturePersistenceService {
     }
 
     @Transactional
-    public void capture(PendingCapture event, Long userId, PlatformProvider provider,
+    public void capture(PendingCapture event, Long userId, PlatformProvider provider, String workspaceName,
                         MessageSnapshot snapshot, Instant now) {
         if (!inbox.owns(event)) return;
-        Long messageId = messages.saveSnapshot(userId, provider, event, snapshot, now);
+        Long messageId = messages.saveSnapshot(userId, provider, workspaceName, event, snapshot, now);
         messages.addCategory(messageId, event, now);
         inbox.captured(event, messageId);
     }

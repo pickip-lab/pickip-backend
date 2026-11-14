@@ -1,0 +1,20 @@
+@baseUrl = http://localhost:8080
+@accessToken = paste-pickip-access-token
+@messageId = replace-with-message-id
+@nextCursor = paste-nextCursor-from-list-response
+
+### 최신 수집순 목록
+GET {{baseUrl}}/api/v1/messages?size=20
+Authorization: Bearer {{accessToken}}
+
+### 카테고리와 플랫폼 필터
+GET {{baseUrl}}/api/v1/messages?category=DECISION&provider=SLACK&size=20
+Authorization: Bearer {{accessToken}}
+
+### 다음 페이지 (앞 페이지와 동일한 필터 사용)
+GET {{baseUrl}}/api/v1/messages?category=DECISION&provider=SLACK&size=20&cursor={{nextCursor}}
+Authorization: Bearer {{accessToken}}
+
+### 상세
+GET {{baseUrl}}/api/v1/messages/{{messageId}}
+Authorization: Bearer {{accessToken}}

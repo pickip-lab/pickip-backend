@@ -19,4 +19,4 @@
 
 `pickip.capture.enabled=false`로 작업을 끌 수 있고 `pickip.capture.poll-interval`로 확인 간격을 조절할 수 있습니다. 테스트 프로필에서는 작업을 자동 실행하지 않습니다.
 
-현재는 저장 및 카테고리 연결까지 구현되어 있습니다. 보관함 조회 API는 후속 PR에서 제공합니다. 실제 Slack Workspace 검증은 앱 권한과 서로 다른 사용자의 연결 환경이 준비되면 진행해야 합니다.
+저장한 메시지는 [수집 메시지 API](../message-inbox/README.md)에서 조회할 수 있습니다. 실제 Slack Workspace 검증은 앱 권한과 서로 다른 사용자의 연결 환경이 준비되면 진행해야 합니다.
