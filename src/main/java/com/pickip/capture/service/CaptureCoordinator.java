@@ -27,6 +27,7 @@ public class CaptureCoordinator {
     private final CaptureInboxRepository inbox;
     private final CapturedMessageMutationRepository mutations;
     private final CapturePersistenceService persistence;
+    private final CaptureFailureService failures;
     private final PlatformConnectionRepository connections;
     private final PlatformInstallationRepository installations;
     private final UserRepository users;
@@ -35,12 +36,13 @@ public class CaptureCoordinator {
     private final Clock clock;
 
     public CaptureCoordinator(CaptureInboxRepository inbox, CapturedMessageMutationRepository mutations,
-                              CapturePersistenceService persistence,
+                              CapturePersistenceService persistence, CaptureFailureService failures,
                               PlatformConnectionRepository connections, PlatformInstallationRepository installations,
                               UserRepository users, CredentialCipher cipher, MessageSourceRegistry sources, Clock clock) {
         this.inbox = inbox;
         this.mutations = mutations;
         this.persistence = persistence;
+        this.failures = failures;
         this.connections = connections;
         this.installations = installations;
         this.users = users;
@@ -54,36 +56,46 @@ public class CaptureCoordinator {
         Optional<PendingCapture> claimed = inbox.claim(clock.instant());
         if (claimed.isEmpty()) return false;
         PendingCapture event = claimed.get();
+        Long attemptedInstallationId = null;
+        String attemptedCredential = null;
         try {
-            Optional<PlatformConnection> active = connections.findById(event.connectionId())
-                    .filter(connection -> connection.getStatus() == ConnectionStatus.CONNECTED)
+            Optional<PlatformConnection> assigned = connections.findById(event.connectionId())
                     .filter(connection -> connection.getProvider() == PlatformProvider.SLACK)
                     .filter(connection -> connection.getExternalWorkspaceId().equals(event.workspaceId()))
                     .filter(connection -> users.findById(connection.getUserId())
                             .filter(user -> user.getStatus() == UserStatus.ACTIVE).isPresent());
-            if (active.isEmpty()) {
+            if (assigned.isEmpty() || assigned.get().getStatus() == ConnectionStatus.DISCONNECTED) {
                 inbox.ignored(event);
                 return true;
             }
-            PlatformConnection connection = active.get();
+            PlatformConnection connection = assigned.get();
+            if (connection.getStatus() == ConnectionStatus.ERROR) {
+                failures.deferForConnection(event, connection.getInstallationId(), clock.instant());
+                return true;
+            }
             Optional<PlatformInstallation> installed = installations.findById(connection.getInstallationId())
-                    .filter(installation -> installation.getStatus() == ConnectionStatus.CONNECTED)
                     .filter(installation -> installation.getProvider() == PlatformProvider.SLACK)
                     .filter(installation -> installation.getExternalWorkspaceId().equals(event.workspaceId()));
-            if (installed.isEmpty()) {
+            if (installed.isEmpty() || installed.get().getStatus() == ConnectionStatus.DISCONNECTED) {
                 inbox.ignored(event);
+                return true;
+            }
+            if (installed.get().getStatus() == ConnectionStatus.ERROR) {
+                failures.deferForConnection(event, installed.get().getId(), clock.instant());
                 return true;
             }
             if (mutations.isDeletedSource(connection.getUserId(), connection.getProvider(), event)) {
                 inbox.ignored(event);
                 return true;
             }
-            String token = cipher.decrypt(installed.get().getEncryptedCredential());
+            attemptedInstallationId = installed.get().getId();
+            attemptedCredential = installed.get().getEncryptedCredential();
+            String token = cipher.decrypt(attemptedCredential);
             var snapshot = sources.get(connection.getProvider()).fetch(token, event.channelId(), event.messageTs());
             persistence.capture(event, connection.getUserId(), connection.getProvider(),
                     connection.getExternalWorkspaceName(), snapshot, clock.instant());
         } catch (CaptureSourceException exception) {
-            inbox.failed(event, exception.getErrorCode(), exception.isRetryable(), clock.instant());
+            failures.record(event, attemptedInstallationId, attemptedCredential, exception, clock.instant());
             log.warn("Message capture failed for inbox event {}: {}", event.eventId(), exception.getErrorCode());
         } catch (RuntimeException exception) {
             inbox.failed(event, "CAPTURE_ERROR", true, clock.instant());

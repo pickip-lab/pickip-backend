@@ -32,4 +32,12 @@ public class SlackEventInboxRepository {
                 WHERE id = ?
                 """, connectionId, category.name(), eventId);
     }
+
+    public void markWaiting(Long eventId, Long connectionId, ReactionCategory category) {
+        jdbc.update("""
+                UPDATE slack_reaction_events
+                SET connection_id = ?, category = ?, status = 'WAITING_CONNECTION'
+                WHERE id = ?
+                """, connectionId, category.name(), eventId);
+    }
 }

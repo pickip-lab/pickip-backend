@@ -26,6 +26,10 @@ public class PlatformConnection {
     private Instant connectedAt;
     @Column(name = "disconnected_at")
     private Instant disconnectedAt;
+    @Column(name = "error_code", length = 100)
+    private String errorCode;
+    @Column(name = "error_at")
+    private Instant errorAt;
 
     protected PlatformConnection() {}
 
@@ -44,11 +48,28 @@ public class PlatformConnection {
         this.status = ConnectionStatus.CONNECTED;
         this.connectedAt = now;
         this.disconnectedAt = null;
+        this.errorCode = null;
+        this.errorAt = null;
+    }
+
+    public void markError(String code, Instant now) {
+        this.status = ConnectionStatus.ERROR;
+        this.errorCode = code;
+        this.errorAt = now;
+    }
+
+    public void recover(Instant now) {
+        this.status = ConnectionStatus.CONNECTED;
+        this.connectedAt = now;
+        this.errorCode = null;
+        this.errorAt = null;
     }
 
     public void disconnect(Instant now) {
         this.status = ConnectionStatus.DISCONNECTED;
         this.disconnectedAt = now;
+        this.errorCode = null;
+        this.errorAt = null;
     }
 
     public Long getId() { return id; }
@@ -61,4 +82,6 @@ public class PlatformConnection {
     public ConnectionStatus getStatus() { return status; }
     public Instant getConnectedAt() { return connectedAt; }
     public Instant getDisconnectedAt() { return disconnectedAt; }
+    public String getErrorCode() { return errorCode; }
+    public Instant getErrorAt() { return errorAt; }
 }

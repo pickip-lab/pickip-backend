@@ -28,13 +28,15 @@ public class PlatformConnectionService {
     private final PlatformConnectionAttemptRepository attempts;
     private final TokenCryptoService tokens;
     private final CredentialCipher cipher;
+    private final PlatformEventQueue eventQueue;
     private final AuthService auth;
     private final Clock clock;
 
     public PlatformConnectionService(PlatformProperties properties, PlatformOAuthClientRegistry clients,
                                      PlatformConnectionRepository connections, PlatformInstallationRepository installations,
                                      PlatformConnectionAttemptRepository attempts,
-                                     TokenCryptoService tokens, CredentialCipher cipher, AuthService auth, Clock clock) {
+                                     TokenCryptoService tokens, CredentialCipher cipher,
+                                     PlatformEventQueue eventQueue, AuthService auth, Clock clock) {
         this.properties = properties;
         this.clients = clients;
         this.connections = connections;
@@ -42,6 +44,7 @@ public class PlatformConnectionService {
         this.attempts = attempts;
         this.tokens = tokens;
         this.cipher = cipher;
+        this.eventQueue = eventQueue;
         this.auth = auth;
         this.clock = clock;
     }
@@ -67,8 +70,9 @@ public class PlatformConnectionService {
         }
         auth.getUser(attempt.getUserId());
         ConnectedWorkspace workspace = clients.get(provider).exchange(code);
-        connections.findByProviderAndExternalWorkspaceIdAndExternalUserIdAndStatus(
-                        provider, workspace.workspaceId(), workspace.userId(), ConnectionStatus.CONNECTED)
+        connections.findByProviderAndExternalWorkspaceIdAndExternalUserIdAndStatusIn(
+                        provider, workspace.workspaceId(), workspace.userId(),
+                        List.of(ConnectionStatus.CONNECTED, ConnectionStatus.ERROR))
                 .filter(existing -> !existing.getUserId().equals(attempt.getUserId()))
                 .ifPresent(existing -> {
                     throw new ApiException(HttpStatus.CONFLICT, "PLATFORM_USER_ALREADY_CONNECTED",
@@ -89,6 +93,15 @@ public class PlatformConnectionService {
                 })
                 .orElseGet(() -> connections.save(new PlatformConnection(
                         attempt.getUserId(), provider, workspace, installation.getId(), now)));
+        List<PlatformConnection> workspaceConnections = connections.findAllByInstallationId(installation.getId());
+        workspaceConnections.stream()
+                .filter(existing -> existing.getStatus() == ConnectionStatus.ERROR)
+                .forEach(existing -> existing.recover(now));
+        List<Long> activeConnections = workspaceConnections.stream()
+                .filter(existing -> existing.getStatus() == ConnectionStatus.CONNECTED)
+                .map(PlatformConnection::getId)
+                .toList();
+        eventQueue.resume(activeConnections, now);
         attempt.consume(now);
         return UriComponentsBuilder.fromUriString(properties.appRedirectUri())
                 .queryParam("provider", provider.name().toLowerCase(java.util.Locale.ROOT))
@@ -112,7 +125,9 @@ public class PlatformConnectionService {
                     .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, "BROKEN_INSTALLATION_REFERENCE",
                             "연결된 플랫폼 설치를 찾을 수 없습니다."));
             connection.disconnect(clock.instant());
-            if (connections.countByInstallationIdAndStatus(installation.getId(), ConnectionStatus.CONNECTED) == 0) {
+            eventQueue.discard(connectionId);
+            if (connections.countByInstallationIdAndStatusIn(installation.getId(),
+                    List.of(ConnectionStatus.CONNECTED, ConnectionStatus.ERROR)) == 0) {
                 installation.deactivate(clock.instant());
             }
         }

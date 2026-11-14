@@ -22,6 +22,10 @@ public class PlatformInstallation {
     private Instant connectedAt;
     @Column(name = "disconnected_at")
     private Instant disconnectedAt;
+    @Column(name = "error_code", length = 100)
+    private String errorCode;
+    @Column(name = "error_at")
+    private Instant errorAt;
 
     protected PlatformInstallation() {}
 
@@ -38,12 +42,22 @@ public class PlatformInstallation {
         this.status = ConnectionStatus.CONNECTED;
         this.connectedAt = now;
         this.disconnectedAt = null;
+        this.errorCode = null;
+        this.errorAt = null;
+    }
+
+    public void markError(String code, Instant now) {
+        this.status = ConnectionStatus.ERROR;
+        this.errorCode = code;
+        this.errorAt = now;
     }
 
     public void deactivate(Instant now) {
         this.status = ConnectionStatus.DISCONNECTED;
         this.encryptedCredential = "";
         this.disconnectedAt = now;
+        this.errorCode = null;
+        this.errorAt = null;
     }
 
     public Long getId() { return id; }
@@ -51,4 +65,6 @@ public class PlatformInstallation {
     public String getExternalWorkspaceId() { return externalWorkspaceId; }
     public ConnectionStatus getStatus() { return status; }
     public String getEncryptedCredential() { return encryptedCredential; }
+    public String getErrorCode() { return errorCode; }
+    public Instant getErrorAt() { return errorAt; }
 }

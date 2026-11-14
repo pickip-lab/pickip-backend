@@ -9,6 +9,9 @@ Authorization: Bearer {{accessToken}}
 GET {{baseUrl}}/api/v1/platform-connections
 Authorization: Bearer {{accessToken}}
 
+### status=ERROR라면 위 Slack 연결 시작 요청을 다시 실행해 OAuth 승인
+### 완료 후 다시 목록에서 status=CONNECTED, errorCode=null 확인
+
 ### 연결 해제: 위 목록의 id를 사용
 DELETE {{baseUrl}}/api/v1/platform-connections/1
 Authorization: Bearer {{accessToken}}

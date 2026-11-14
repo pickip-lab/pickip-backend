@@ -4,18 +4,25 @@ import com.pickip.capture.domain.PendingCapture;
 import com.pickip.reaction.domain.ReactionCategory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.ResultSetExtractor;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.List;
 
 @Repository
 public class CaptureInboxRepository {
     private final JdbcTemplate jdbc;
+    private final NamedParameterJdbcTemplate namedJdbc;
 
-    public CaptureInboxRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public CaptureInboxRepository(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc) {
+        this.jdbc = jdbc;
+        this.namedJdbc = namedJdbc;
+    }
 
     public Optional<PendingCapture> claim(Instant now) {
         OffsetDateTime current = atUtc(now);
@@ -73,6 +80,50 @@ public class CaptureInboxRepository {
                 SET status = 'IGNORED', lease_until = NULL
                 WHERE id = ? AND status = 'PROCESSING' AND attempts = ?
                 """, event.eventId(), event.attempts());
+    }
+
+    public void park(PendingCapture event, String errorCode) {
+        jdbc.update("""
+                UPDATE slack_reaction_events
+                SET status = 'WAITING_CONNECTION', lease_until = NULL, last_error = ?
+                WHERE id = ? AND status = 'PROCESSING' AND attempts = ?
+                """, errorCode, event.eventId(), event.attempts());
+    }
+
+    public void retryNow(PendingCapture event, Instant now) {
+        jdbc.update("""
+                UPDATE slack_reaction_events
+                SET status = 'PENDING', attempts = 0, next_attempt_at = ?,
+                    lease_until = NULL, last_error = NULL
+                WHERE id = ? AND status = 'PROCESSING' AND attempts = ?
+                """, atUtc(now), event.eventId(), event.attempts());
+    }
+
+    public void parkConnections(List<Long> connectionIds, String errorCode) {
+        if (connectionIds.isEmpty()) return;
+        namedJdbc.update("""
+                UPDATE slack_reaction_events
+                SET status = 'WAITING_CONNECTION', lease_until = NULL, last_error = :errorCode
+                WHERE connection_id IN (:ids) AND status IN ('PENDING', 'PROCESSING')
+                """, new MapSqlParameterSource("ids", connectionIds).addValue("errorCode", errorCode));
+    }
+
+    public void resume(List<Long> connectionIds, Instant now) {
+        if (connectionIds.isEmpty()) return;
+        namedJdbc.update("""
+                UPDATE slack_reaction_events
+                SET status = 'PENDING', attempts = 0, next_attempt_at = :now,
+                    lease_until = NULL, last_error = NULL
+                WHERE connection_id IN (:ids) AND status = 'WAITING_CONNECTION'
+                """, new MapSqlParameterSource("ids", connectionIds).addValue("now", atUtc(now)));
+    }
+
+    public void discard(Long connectionId) {
+        jdbc.update("""
+                UPDATE slack_reaction_events
+                SET status = 'IGNORED', lease_until = NULL
+                WHERE connection_id = ? AND status IN ('PENDING', 'PROCESSING', 'WAITING_CONNECTION')
+                """, connectionId);
     }
 
     public void failed(PendingCapture event, String errorCode, boolean retryable, Instant now) {
