@@ -53,7 +53,7 @@ class CapturedMessageManagementIntegrationTests {
         jdbc.update("DELETE FROM deleted_captured_messages");
         jdbc.update("DELETE FROM captured_message_categories");
         jdbc.update("DELETE FROM captured_messages");
-        jdbc.update("DELETE FROM slack_reaction_events");
+        jdbc.update("DELETE FROM reaction_events");
         jdbc.update("DELETE FROM reaction_rules");
         jdbc.update("DELETE FROM platform_connection_attempts");
         jdbc.update("DELETE FROM platform_connections");
@@ -178,6 +178,7 @@ class CapturedMessageManagementIntegrationTests {
                         .content("{\"categories\":[\"IDEA\"]}"))
                 .andExpect(status().isOk());
         event("EV-PENDING", connection, TS, "PENDING", null);
+        event("EV-WAITING", connection, TS, "WAITING_CONNECTION", null);
         event("EV-CAPTURED", connection, TS, "CAPTURED", message);
         event("EV-INFLIGHT", connection, TS, "PENDING", null);
         PendingCapture inFlight = inbox.claim(Instant.now()).orElseThrow();
@@ -191,11 +192,11 @@ class CapturedMessageManagementIntegrationTests {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM captured_message_manual_categories", Integer.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM deleted_captured_messages", Integer.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("""
-                SELECT count(*) FROM slack_reaction_events
-                WHERE status = 'IGNORED' AND slack_event_id IN ('EV-PENDING', 'EV-INFLIGHT')
-                """, Integer.class)).isEqualTo(2);
+                SELECT count(*) FROM reaction_events
+                WHERE status = 'IGNORED' AND external_event_id IN ('EV-PENDING', 'EV-WAITING', 'EV-INFLIGHT')
+                """, Integer.class)).isEqualTo(3);
         assertThat(jdbc.queryForObject("""
-                SELECT captured_message_id FROM slack_reaction_events WHERE slack_event_id = 'EV-CAPTURED'
+                SELECT captured_message_id FROM reaction_events WHERE external_event_id = 'EV-CAPTURED'
                 """, Long.class)).isNull();
 
         persistence.capture(inFlight, owner, PlatformProvider.SLACK, "Team",
@@ -205,7 +206,7 @@ class CapturedMessageManagementIntegrationTests {
         event("EV-LATER", connection, TS, "PENDING", null);
         assertThat(coordinator.processNext()).isTrue();
         assertThat(jdbc.queryForObject("""
-                SELECT status FROM slack_reaction_events WHERE slack_event_id = 'EV-LATER'
+                SELECT status FROM reaction_events WHERE external_event_id = 'EV-LATER'
                 """, String.class)).isEqualTo("IGNORED");
         verifyNoInteractions(source);
         mvc.perform(get("/api/v1/messages/{id}", message)
@@ -292,10 +293,10 @@ class CapturedMessageManagementIntegrationTests {
 
     private void event(String id, Long connection, String ts, String status, Long capturedMessageId) {
         jdbc.update("""
-                INSERT INTO slack_reaction_events
-                    (slack_event_id, workspace_id, actor_user_id, reaction, channel_id,
+                INSERT INTO reaction_events
+                    (provider, external_event_id, workspace_id, actor_user_id, reaction, channel_id,
                      message_ts, connection_id, category, status, received_at, captured_message_id)
-                VALUES (?, 'T1', 'U-ACTOR', 'white_check_mark', 'C1', ?, ?, 'DECISION', ?,
+                VALUES ('SLACK', ?, 'T1', 'U-ACTOR', 'white_check_mark', 'C1', ?, ?, 'DECISION', ?,
                         CURRENT_TIMESTAMP, ?)
                 """, id, ts, connection, status, capturedMessageId);
     }

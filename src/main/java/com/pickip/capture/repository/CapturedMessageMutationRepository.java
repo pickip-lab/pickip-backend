@@ -43,7 +43,7 @@ public class CapturedMessageMutationRepository {
                 WHERE user_id = ? AND provider = ? AND workspace_id = ?
                   AND channel_id = ? AND message_ts = ?
                 """, Long.class, userId, provider.name(), event.workspaceId(),
-                event.channelId(), event.messageTs()).isEmpty();
+                event.channelId(), event.messageId()).isEmpty();
     }
 
     public void replaceCategories(Long messageId, List<ReactionCategory> categories, Instant now) {
@@ -75,15 +75,13 @@ public class CapturedMessageMutationRepository {
         jdbc.update("DELETE FROM captured_message_manual_categories WHERE captured_message_id = ?", key.id());
         jdbc.update("DELETE FROM captured_message_categories WHERE captured_message_id = ?", key.id());
         jdbc.update("DELETE FROM captured_messages WHERE id = ? AND user_id = ?", key.id(), userId);
-        jdbc.update("UPDATE slack_reaction_events SET captured_message_id = NULL WHERE captured_message_id = ?", key.id());
-        if (key.provider() == PlatformProvider.SLACK) {
-            jdbc.update("""
-                    UPDATE slack_reaction_events
-                    SET status = 'IGNORED', lease_until = NULL
-                    WHERE connection_id = ? AND workspace_id = ? AND channel_id = ?
-                      AND message_ts = ? AND status IN ('PENDING', 'PROCESSING')
-                    """, key.connectionId(), key.workspaceId(), key.channelId(), key.messageTs());
-        }
+        jdbc.update("UPDATE reaction_events SET captured_message_id = NULL WHERE captured_message_id = ?", key.id());
+        jdbc.update("""
+                UPDATE reaction_events
+                SET status = 'IGNORED', lease_until = NULL
+                WHERE provider = ? AND connection_id = ? AND workspace_id = ? AND channel_id = ?
+                  AND message_ts = ? AND status IN ('PENDING', 'PROCESSING', 'WAITING_CONNECTION')
+                """, key.provider().name(), key.connectionId(), key.workspaceId(), key.channelId(), key.messageTs());
     }
 
     private OffsetDateTime atUtc(Instant instant) { return OffsetDateTime.ofInstant(instant, ZoneOffset.UTC); }

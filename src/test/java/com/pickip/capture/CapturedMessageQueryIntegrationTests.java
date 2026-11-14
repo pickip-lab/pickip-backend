@@ -43,7 +43,7 @@ class CapturedMessageQueryIntegrationTests {
         jdbc.update("DELETE FROM deleted_captured_messages");
         jdbc.update("DELETE FROM captured_message_categories");
         jdbc.update("DELETE FROM captured_messages");
-        jdbc.update("DELETE FROM slack_reaction_events");
+        jdbc.update("DELETE FROM reaction_events");
         jdbc.update("DELETE FROM reaction_rules");
         jdbc.update("DELETE FROM platform_connection_attempts");
         jdbc.update("DELETE FROM platform_connections");

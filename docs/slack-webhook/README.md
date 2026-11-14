@@ -2,6 +2,8 @@
 
 Slack Events API의 `reaction_added` 이벤트를 검증하고 수집 대기 기록으로 저장합니다. 이후 메시지 조회 및 저장 과정은 [Slack 메시지 수집](../message-capture/README.md)을 참고하세요.
 
+Slack 이벤트는 공통 `ReactionEvent`로 변환되어 [플랫폼 공통 수신함](../reaction-events/README.md)에 저장됩니다.
+
 ## Slack 앱 설정
 
 1. Slack 앱의 Basic Information에서 Signing Secret을 확인해 `SLACK_SIGNING_SECRET` 환경변수로 설정합니다. 저장소에 커밋하지 않습니다.

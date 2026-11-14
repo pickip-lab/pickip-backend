@@ -1,5 +1,7 @@
 # Slack 메시지 수집
 
+수집 작업은 [플랫폼 공통 이벤트 수신함](../reaction-events/README.md)에서 처리할 이벤트를 가져와 플랫폼별 메시지 조회 구현체에 전달합니다.
+
 규칙에 맞아 `PENDING` 상태로 저장된 `reaction_added` 이벤트를 백그라운드에서 처리합니다. 봇 토큰으로 Slack의 [`reactions.get`](https://docs.slack.dev/reference/methods/reactions.get/)을 호출하여 Reaction 대상 메시지의 본문, 작성자 ID, 작성 시각, permalink를 조회합니다. [`conversations.info`](https://docs.slack.dev/reference/methods/conversations.info/)와 [`users.info`](https://docs.slack.dev/reference/methods/users.info/)로 채널명과 작성자명을 채웁니다. 두 이름의 조회가 실패하면 이름 없이 메시지를 저장합니다.
 
 ## Slack 앱 권한

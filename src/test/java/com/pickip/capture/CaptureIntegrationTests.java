@@ -4,7 +4,10 @@ import com.pickip.TestcontainersConfiguration;
 import com.pickip.capture.domain.MessageSnapshot;
 import com.pickip.capture.service.CaptureCoordinator;
 import com.pickip.capture.source.CaptureSourceException;
+import com.pickip.capture.source.MessageSource;
+import com.pickip.capture.source.MessageSourceRegistry;
 import com.pickip.capture.source.slack.SlackMessageSource;
+import com.pickip.platform.domain.PlatformProvider;
 import com.pickip.platform.service.CredentialCipher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +23,7 @@ import java.time.Instant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -35,6 +39,7 @@ class CaptureIntegrationTests {
     @Autowired CredentialCipher cipher;
     @Autowired CaptureCoordinator coordinator;
     @MockitoSpyBean SlackMessageSource source;
+    @MockitoSpyBean MessageSourceRegistry sources;
 
     @BeforeEach
     void clean() {
@@ -42,7 +47,7 @@ class CaptureIntegrationTests {
         jdbc.update("DELETE FROM deleted_captured_messages");
         jdbc.update("DELETE FROM captured_message_categories");
         jdbc.update("DELETE FROM captured_messages");
-        jdbc.update("DELETE FROM slack_reaction_events");
+        jdbc.update("DELETE FROM reaction_events");
         jdbc.update("DELETE FROM reaction_rules");
         jdbc.update("DELETE FROM platform_connection_attempts");
         jdbc.update("DELETE FROM platform_connections");
@@ -73,9 +78,9 @@ class CaptureIntegrationTests {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM captured_message_categories", Integer.class)).isEqualTo(2);
         assertThat(jdbc.queryForList("SELECT category FROM captured_message_categories ORDER BY category", String.class))
                 .containsExactly("DECISION", "IDEA");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM slack_reaction_events WHERE status = 'CAPTURED'", Integer.class))
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM reaction_events WHERE status = 'CAPTURED'", Integer.class))
                 .isEqualTo(2);
-        assertThat(jdbc.queryForObject("SELECT count(DISTINCT captured_message_id) FROM slack_reaction_events", Integer.class))
+        assertThat(jdbc.queryForObject("SELECT count(DISTINCT captured_message_id) FROM reaction_events", Integer.class))
                 .isEqualTo(1);
     }
 
@@ -87,16 +92,16 @@ class CaptureIntegrationTests {
                 .when(source).fetch("xoxb-test-token", "C1", TS);
 
         assertThat(coordinator.processNext()).isTrue();
-        assertThat(jdbc.queryForObject("SELECT status FROM slack_reaction_events WHERE slack_event_id = 'EV3'", String.class))
+        assertThat(jdbc.queryForObject("SELECT status FROM reaction_events WHERE external_event_id = 'EV3'", String.class))
                 .isEqualTo("PENDING");
-        assertThat(jdbc.queryForObject("SELECT attempts FROM slack_reaction_events WHERE slack_event_id = 'EV3'", Integer.class))
+        assertThat(jdbc.queryForObject("SELECT attempts FROM reaction_events WHERE external_event_id = 'EV3'", Integer.class))
                 .isEqualTo(1);
         assertThat(coordinator.processNext()).isFalse();
-        jdbc.update("UPDATE slack_reaction_events SET next_attempt_at = CURRENT_TIMESTAMP - INTERVAL '1 second' WHERE slack_event_id = 'EV3'");
+        jdbc.update("UPDATE reaction_events SET next_attempt_at = CURRENT_TIMESTAMP - INTERVAL '1 second' WHERE external_event_id = 'EV3'");
         assertThat(coordinator.processNext()).isTrue();
-        assertThat(jdbc.queryForObject("SELECT status FROM slack_reaction_events WHERE slack_event_id = 'EV3'", String.class))
+        assertThat(jdbc.queryForObject("SELECT status FROM reaction_events WHERE external_event_id = 'EV3'", String.class))
                 .isEqualTo("CAPTURED");
-        assertThat(jdbc.queryForObject("SELECT attempts FROM slack_reaction_events WHERE slack_event_id = 'EV3'", Integer.class))
+        assertThat(jdbc.queryForObject("SELECT attempts FROM reaction_events WHERE external_event_id = 'EV3'", Integer.class))
                 .isEqualTo(2);
     }
 
@@ -105,7 +110,7 @@ class CaptureIntegrationTests {
         Long disconnected = connection("DISCONNECTED");
         event("EV4", disconnected, "bulb", "IDEA");
         assertThat(coordinator.processNext()).isTrue();
-        assertThat(jdbc.queryForObject("SELECT status FROM slack_reaction_events WHERE slack_event_id = 'EV4'", String.class))
+        assertThat(jdbc.queryForObject("SELECT status FROM reaction_events WHERE external_event_id = 'EV4'", String.class))
                 .isEqualTo("IGNORED");
         verify(source, never()).fetch("xoxb-test-token", "C1", TS);
 
@@ -114,9 +119,9 @@ class CaptureIntegrationTests {
         doThrow(new CaptureSourceException("message_not_found", false))
                 .when(source).fetch("xoxb-test-token", "C1", TS);
         assertThat(coordinator.processNext()).isTrue();
-        assertThat(jdbc.queryForObject("SELECT status FROM slack_reaction_events WHERE slack_event_id = 'EV5'", String.class))
+        assertThat(jdbc.queryForObject("SELECT status FROM reaction_events WHERE external_event_id = 'EV5'", String.class))
                 .isEqualTo("FAILED");
-        assertThat(jdbc.queryForObject("SELECT last_error FROM slack_reaction_events WHERE slack_event_id = 'EV5'", String.class))
+        assertThat(jdbc.queryForObject("SELECT last_error FROM reaction_events WHERE external_event_id = 'EV5'", String.class))
                 .isEqualTo("message_not_found");
     }
 
@@ -125,16 +130,33 @@ class CaptureIntegrationTests {
         Long connection = connection("CONNECTED");
         event("EV6", connection, "bulb", "IDEA");
         jdbc.update("""
-                UPDATE slack_reaction_events
+                UPDATE reaction_events
                 SET status = 'PROCESSING', attempts = 1, lease_until = CURRENT_TIMESTAMP - INTERVAL '1 second'
-                WHERE slack_event_id = 'EV6'
+                WHERE external_event_id = 'EV6'
                 """);
         doReturn(FIRST).when(source).fetch("xoxb-test-token", "C1", TS);
         assertThat(coordinator.processNext()).isTrue();
-        assertThat(jdbc.queryForObject("SELECT status FROM slack_reaction_events WHERE slack_event_id = 'EV6'", String.class))
+        assertThat(jdbc.queryForObject("SELECT status FROM reaction_events WHERE external_event_id = 'EV6'", String.class))
                 .isEqualTo("CAPTURED");
-        assertThat(jdbc.queryForObject("SELECT attempts FROM slack_reaction_events WHERE slack_event_id = 'EV6'", Integer.class))
+        assertThat(jdbc.queryForObject("SELECT attempts FROM reaction_events WHERE external_event_id = 'EV6'", Integer.class))
                 .isEqualTo(2);
+    }
+
+    @Test
+    void captureRoutesAnEventToItsProviderSource() {
+        Long connection = connection("CONNECTED", "DISCORD");
+        event("EV-DISCORD", connection, "bulb", "IDEA", "DISCORD");
+        MessageSource discord = mock(MessageSource.class);
+        doReturn(discord).when(sources).get(PlatformProvider.DISCORD);
+        doReturn(FIRST).when(discord).fetch("discord-test-token", "C1", TS);
+
+        assertThat(coordinator.processNext()).isTrue();
+        verify(discord).fetch("discord-test-token", "C1", TS);
+        assertThat(jdbc.queryForObject("SELECT provider FROM captured_messages", String.class))
+                .isEqualTo("DISCORD");
+        assertThat(jdbc.queryForObject("""
+                SELECT status FROM reaction_events WHERE provider = 'DISCORD' AND external_event_id = 'EV-DISCORD'
+                """, String.class)).isEqualTo("CAPTURED");
     }
 
     @Test
@@ -154,6 +176,10 @@ class CaptureIntegrationTests {
     }
 
     private Long connection(String status) {
+        return connection(status, "SLACK");
+    }
+
+    private Long connection(String status, String provider) {
         Long user = jdbc.queryForObject("""
                 INSERT INTO users (status, created_at, updated_at)
                 VALUES ('ACTIVE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING id
@@ -161,22 +187,27 @@ class CaptureIntegrationTests {
         Long installation = jdbc.queryForObject("""
                 INSERT INTO platform_installations
                     (provider, external_workspace_id, external_workspace_name, encrypted_credential, status, connected_at)
-                VALUES ('SLACK', 'T1', 'Team', ?, 'CONNECTED', CURRENT_TIMESTAMP) RETURNING id
-                """, Long.class, cipher.encrypt("xoxb-test-token"));
+                VALUES (?, 'T1', 'Team', ?, 'CONNECTED', CURRENT_TIMESTAMP) RETURNING id
+                """, Long.class, provider, cipher.encrypt(
+                "DISCORD".equals(provider) ? "discord-test-token" : "xoxb-test-token"));
         return jdbc.queryForObject("""
                 INSERT INTO platform_connections
                     (user_id, provider, external_workspace_id, external_workspace_name,
                      external_user_id, installation_id, status, connected_at)
-                VALUES (?, 'SLACK', 'T1', 'Team', 'U-ACTOR', ?, ?, CURRENT_TIMESTAMP) RETURNING id
-                """, Long.class, user, installation, status);
+                VALUES (?, ?, 'T1', 'Team', 'U-ACTOR', ?, ?, CURRENT_TIMESTAMP) RETURNING id
+                """, Long.class, user, provider, installation, status);
     }
 
     private void event(String id, Long connection, String emoji, String category) {
+        event(id, connection, emoji, category, "SLACK");
+    }
+
+    private void event(String id, Long connection, String emoji, String category, String provider) {
         jdbc.update("""
-                INSERT INTO slack_reaction_events
-                    (slack_event_id, workspace_id, actor_user_id, reaction, channel_id,
+                INSERT INTO reaction_events
+                    (provider, external_event_id, workspace_id, actor_user_id, reaction, channel_id,
                      message_ts, connection_id, category, status, received_at)
-                VALUES (?, 'T1', 'U-ACTOR', ?, 'C1', ?, ?, ?, 'PENDING', CURRENT_TIMESTAMP)
-                """, id, emoji, TS, connection, category);
+                VALUES (?, ?, 'T1', 'U-ACTOR', ?, 'C1', ?, ?, ?, 'PENDING', CURRENT_TIMESTAMP)
+                """, provider, id, emoji, TS, connection, category);
     }
 }

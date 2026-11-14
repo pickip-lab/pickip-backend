@@ -10,7 +10,6 @@ import com.pickip.capture.source.MessageSourceRegistry;
 import com.pickip.platform.domain.ConnectionStatus;
 import com.pickip.platform.domain.PlatformConnection;
 import com.pickip.platform.domain.PlatformInstallation;
-import com.pickip.platform.domain.PlatformProvider;
 import com.pickip.platform.repository.PlatformConnectionRepository;
 import com.pickip.platform.repository.PlatformInstallationRepository;
 import com.pickip.platform.service.CredentialCipher;
@@ -60,7 +59,7 @@ public class CaptureCoordinator {
         String attemptedCredential = null;
         try {
             Optional<PlatformConnection> assigned = connections.findById(event.connectionId())
-                    .filter(connection -> connection.getProvider() == PlatformProvider.SLACK)
+                    .filter(connection -> connection.getProvider() == event.provider())
                     .filter(connection -> connection.getExternalWorkspaceId().equals(event.workspaceId()))
                     .filter(connection -> users.findById(connection.getUserId())
                             .filter(user -> user.getStatus() == UserStatus.ACTIVE).isPresent());
@@ -74,7 +73,7 @@ public class CaptureCoordinator {
                 return true;
             }
             Optional<PlatformInstallation> installed = installations.findById(connection.getInstallationId())
-                    .filter(installation -> installation.getProvider() == PlatformProvider.SLACK)
+                    .filter(installation -> installation.getProvider() == event.provider())
                     .filter(installation -> installation.getExternalWorkspaceId().equals(event.workspaceId()));
             if (installed.isEmpty() || installed.get().getStatus() == ConnectionStatus.DISCONNECTED) {
                 inbox.ignored(event);
@@ -91,7 +90,7 @@ public class CaptureCoordinator {
             attemptedInstallationId = installed.get().getId();
             attemptedCredential = installed.get().getEncryptedCredential();
             String token = cipher.decrypt(attemptedCredential);
-            var snapshot = sources.get(connection.getProvider()).fetch(token, event.channelId(), event.messageTs());
+            var snapshot = sources.get(event.provider()).fetch(token, event.channelId(), event.messageId());
             persistence.capture(event, connection.getUserId(), connection.getProvider(),
                     connection.getExternalWorkspaceName(), snapshot, clock.instant());
         } catch (CaptureSourceException exception) {

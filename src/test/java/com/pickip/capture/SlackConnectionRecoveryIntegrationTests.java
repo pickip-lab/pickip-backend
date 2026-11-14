@@ -66,7 +66,7 @@ class SlackConnectionRecoveryIntegrationTests {
         jdbc.update("DELETE FROM deleted_captured_messages");
         jdbc.update("DELETE FROM captured_message_categories");
         jdbc.update("DELETE FROM captured_messages");
-        jdbc.update("DELETE FROM slack_reaction_events");
+        jdbc.update("DELETE FROM reaction_events");
         jdbc.update("DELETE FROM reaction_rules");
         jdbc.update("DELETE FROM platform_connection_attempts");
         jdbc.update("DELETE FROM platform_connections");
@@ -99,7 +99,7 @@ class SlackConnectionRecoveryIntegrationTests {
                 WHERE installation_id = ? AND status = 'ERROR' AND error_code = 'token_revoked'
                 """, Integer.class, installation)).isEqualTo(2);
         assertThat(jdbc.queryForObject("""
-                SELECT count(*) FROM slack_reaction_events WHERE status = 'WAITING_CONNECTION'
+                SELECT count(*) FROM reaction_events WHERE status = 'WAITING_CONNECTION'
                 """, Integer.class)).isEqualTo(2);
         mvc.perform(get("/api/v1/platform-connections")
                         .with(jwt().jwt(token -> token.subject(firstUser.toString()))))
@@ -110,7 +110,7 @@ class SlackConnectionRecoveryIntegrationTests {
 
         webhook.accept(reaction("EV3", "U2", "bulb").getBytes(StandardCharsets.UTF_8));
         assertThat(jdbc.queryForObject("""
-                SELECT status FROM slack_reaction_events WHERE slack_event_id = 'EV3'
+                SELECT status FROM reaction_events WHERE external_event_id = 'EV3'
                 """, String.class)).isEqualTo("WAITING_CONNECTION");
 
         Long thirdUser = user();
@@ -130,7 +130,7 @@ class SlackConnectionRecoveryIntegrationTests {
                 WHERE installation_id = ? AND status = 'CONNECTED' AND error_code IS NULL
                 """, Integer.class, installation)).isEqualTo(2);
         assertThat(jdbc.queryForObject("""
-                SELECT count(*) FROM slack_reaction_events WHERE status = 'PENDING'
+                SELECT count(*) FROM reaction_events WHERE status = 'PENDING'
                 """, Integer.class)).isEqualTo(3);
 
         doReturn(SNAPSHOT).when(messages).fetch("xoxb-new", "C1", TS);
@@ -140,7 +140,7 @@ class SlackConnectionRecoveryIntegrationTests {
         assertThat(coordinator.processNext()).isFalse();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM captured_messages", Integer.class)).isEqualTo(2);
         assertThat(jdbc.queryForObject("""
-                SELECT count(*) FROM slack_reaction_events WHERE status = 'CAPTURED'
+                SELECT count(*) FROM reaction_events WHERE status = 'CAPTURED'
                 """, Integer.class)).isEqualTo(3);
     }
 
@@ -156,12 +156,12 @@ class SlackConnectionRecoveryIntegrationTests {
 
         assertThat(coordinator.processNext()).isTrue();
         assertThat(jdbc.queryForObject("""
-                SELECT status FROM slack_reaction_events WHERE slack_event_id = 'EV4'
+                SELECT status FROM reaction_events WHERE external_event_id = 'EV4'
                 """, String.class)).isEqualTo("FAILED");
         event("EV5", connection, "white_check_mark", "DECISION");
         assertThat(coordinator.processNext()).isTrue();
         assertThat(jdbc.queryForObject("""
-                SELECT status FROM slack_reaction_events WHERE slack_event_id = 'EV5'
+                SELECT status FROM reaction_events WHERE external_event_id = 'EV5'
                 """, String.class)).isEqualTo("PENDING");
         assertThat(jdbc.queryForObject("SELECT status FROM platform_installations", String.class))
                 .isEqualTo("CONNECTED");
@@ -187,10 +187,10 @@ class SlackConnectionRecoveryIntegrationTests {
         assertThat(jdbc.queryForObject("SELECT status FROM platform_connections", String.class))
                 .isEqualTo("CONNECTED");
         assertThat(jdbc.queryForObject("""
-                SELECT status FROM slack_reaction_events WHERE slack_event_id = 'EV6'
+                SELECT status FROM reaction_events WHERE external_event_id = 'EV6'
                 """, String.class)).isEqualTo("PENDING");
         assertThat(jdbc.queryForObject("""
-                SELECT last_error FROM slack_reaction_events WHERE slack_event_id = 'EV6'
+                SELECT last_error FROM reaction_events WHERE external_event_id = 'EV6'
                 """, String.class)).isEqualTo("STALE_CREDENTIAL");
     }
 
@@ -211,20 +211,20 @@ class SlackConnectionRecoveryIntegrationTests {
         assertThat(jdbc.queryForObject("SELECT status FROM platform_installations", String.class))
                 .isEqualTo("ERROR");
         assertThat(jdbc.queryForObject("""
-                SELECT status FROM slack_reaction_events WHERE slack_event_id = 'EV7'
+                SELECT status FROM reaction_events WHERE external_event_id = 'EV7'
                 """, String.class)).isEqualTo("IGNORED");
         assertThat(jdbc.queryForObject("""
-                SELECT status FROM slack_reaction_events WHERE slack_event_id = 'EV8'
+                SELECT status FROM reaction_events WHERE external_event_id = 'EV8'
                 """, String.class)).isEqualTo("WAITING_CONNECTION");
 
         doReturn(new ConnectedWorkspace("T1", "Team", "U2", "xoxb-new"))
                 .when(slackOAuth).exchange("recover-second");
         platforms.complete(PlatformProvider.SLACK, "recover-second", state(secondUser));
         assertThat(jdbc.queryForObject("""
-                SELECT status FROM slack_reaction_events WHERE slack_event_id = 'EV7'
+                SELECT status FROM reaction_events WHERE external_event_id = 'EV7'
                 """, String.class)).isEqualTo("IGNORED");
         assertThat(jdbc.queryForObject("""
-                SELECT status FROM slack_reaction_events WHERE slack_event_id = 'EV8'
+                SELECT status FROM reaction_events WHERE external_event_id = 'EV8'
                 """, String.class)).isEqualTo("PENDING");
     }
 
@@ -238,10 +238,10 @@ class SlackConnectionRecoveryIntegrationTests {
 
         failures.deferForConnection(claimed, installation, Instant.now());
         assertThat(jdbc.queryForObject("""
-                SELECT status FROM slack_reaction_events WHERE slack_event_id = 'EV9'
+                SELECT status FROM reaction_events WHERE external_event_id = 'EV9'
                 """, String.class)).isEqualTo("PENDING");
         assertThat(jdbc.queryForObject("""
-                SELECT attempts FROM slack_reaction_events WHERE slack_event_id = 'EV9'
+                SELECT attempts FROM reaction_events WHERE external_event_id = 'EV9'
                 """, Integer.class)).isZero();
     }
 
@@ -281,10 +281,10 @@ class SlackConnectionRecoveryIntegrationTests {
         String actor = jdbc.queryForObject("SELECT external_user_id FROM platform_connections WHERE id = ?",
                 String.class, connection);
         jdbc.update("""
-                INSERT INTO slack_reaction_events
-                    (slack_event_id, workspace_id, actor_user_id, reaction, channel_id,
+                INSERT INTO reaction_events
+                    (provider, external_event_id, workspace_id, actor_user_id, reaction, channel_id,
                      message_ts, connection_id, category, status, received_at)
-                VALUES (?, 'T1', ?, ?, 'C1', ?, ?, ?, 'PENDING', CURRENT_TIMESTAMP)
+                VALUES ('SLACK', ?, 'T1', ?, ?, 'C1', ?, ?, ?, 'PENDING', CURRENT_TIMESTAMP)
                 """, id, actor, emoji, TS, connection, category);
     }
 
