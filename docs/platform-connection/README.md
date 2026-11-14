@@ -4,7 +4,7 @@ PICKIP 사용자 계정에 Slack Workspace를 연결합니다. 로그인에 쓰�
 
 ## 설정
 
-Slack 앱의 OAuth & Permissions에서 서버 callback 주소를 Redirect URL로 등록합니다. Slack은 HTTPS Redirect URL을 요구하므로 로컬 개발에서는 HTTPS 터널의 공개 주소를 `SLACK_REDIRECT_URI`에 설정합니다. `https://example.invalid/...`는 실행용 임시 값이며 실제 Slack 연결에는 사용할 수 없습니다. Slack 앱에 `reactions:read`, `channels:history`, `groups:history` bot scope를 설정합니다. Event Subscriptions 설정은 [Slack Webhook 문서](../slack-webhook/README.md)를 참고합니다.
+Slack 앱의 OAuth & Permissions에서 서버 callback 주소를 Redirect URL로 등록합니다. Slack은 HTTPS Redirect URL을 요구하므로 로컬 개발에서는 HTTPS 터널의 공개 주소를 `SLACK_REDIRECT_URI`에 설정합니다. `https://example.invalid/...`는 실행용 임시 값이며 실제 Slack 연결에는 사용할 수 없습니다. Slack 앱에 `reactions:read`, `channels:history`, `groups:history`, `channels:read`, `groups:read`, `users:read` bot scope를 설정합니다. Event Subscriptions 설정은 [Slack Webhook 문서](../slack-webhook/README.md)를 참고합니다.
 
 | 환경변수 | 설명 |
 |---|---|
@@ -38,8 +38,16 @@ Slack 앱의 OAuth & Permissions에서 서버 callback 주소를 Redirect URL로
 
 연결 목록에는 자격 증명과 외부 사용자 ID를 반환하지 않습니다. 다른 사용자의 연결 ID로 해제 요청을 하면 `404`입니다. 이미 해제한 연결의 재해제는 `204`입니다. `http/platform-connection.http`에 요청 예시가 있습니다.
 
+## 연결 오류와 복구
+
+Slack 메시지 조회에서 `invalid_auth`, `token_revoked`, `token_expired`, `missing_scope`처럼 Workspace bot token 전체에 영향을 주는 오류가 확인되면 설치와 해당 설치의 활성 사용자 연결을 `ERROR`로 바꿉니다. 연결 목록에는 `errorCode`와 `errorAt`을 반환하며 토큰은 반환하지 않습니다. 같은 Slack 사용자 ID는 `ERROR` 상태에서도 다른 PICKIP 계정에 연결할 수 없습니다.
+
+연결이 `ERROR`인 동안 일치하는 Reaction 이벤트는 `WAITING_CONNECTION`으로 보관합니다. 재연결하려면 기존과 같은 `GET /api/v1/platform-connections/slack/authorize`에서 Slack OAuth 설치를 다시 완료합니다. 새 bot token으로 설치가 갱신되면 해당 Workspace의 `ERROR` 사용자 연결을 `CONNECTED`로 복구하고 대기 이벤트를 다시 처리합니다. 명시적으로 연결 해제한 사용자의 이벤트는 복구하지 않습니다. 새 scope가 필요할 때 기존 설치의 권한은 자동으로 바뀌지 않으므로 재설치가 필요합니다. [Slack OAuth 설치 및 scope 문서](https://docs.slack.dev/authentication/installing-with-oauth/)
+
+특정 메시지나 채널의 `message_not_found`, `no_permission` 등은 해당 이벤트만 실패 처리합니다. 일시적인 API 오류는 기존 재시도 정책을 따릅니다. 기존에 저장한 메시지는 연결이 `ERROR`이거나 해제되어도 유지됩니다.
+
 ## 범위와 후속 작업
 
-현재는 일반 Slack Workspace 설치만 지원합니다. Enterprise 조직 전체 설치는 `is_enterprise_install`을 거부합니다. Slack bot token의 메시지 조회 범위는 앱이 접근 가능한 대화로 제한됩니다. Reaction Rule과 Events API Webhook, 메시지 수집은 후속 PR에서 구현합니다. 향후 Discord 또는 Mattermost는 `PlatformOAuthClient` 구현체와 별도 callback을 추가하고 공통 연결 서비스를 재사용합니다.
+현재는 일반 Slack Workspace 설치만 지원합니다. Enterprise 조직 전체 설치는 `is_enterprise_install`을 거부합니다. Slack bot token의 메시지 조회 범위는 앱이 접근 가능한 대화로 제한됩니다. 향후 Discord 또는 Mattermost는 `PlatformOAuthClient` 구현체와 별도 callback을 추가하고 공통 연결 서비스를 재사용합니다.
 
 [Slack OAuth 설치 문서](https://docs.slack.dev/authentication/installing-with-oauth/) · [Slack reaction_added 문서](https://docs.slack.dev/reference/events/reaction_added/)

@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import java.time.Clock;
+import java.util.List;
 
 @Service
 public class SlackEventService {
@@ -68,15 +69,24 @@ public class SlackEventService {
         if (eventId == null || !event.isMessage()) {
             return "";
         }
-        installations.findByProviderAndExternalWorkspaceId(PlatformProvider.SLACK, event.workspaceId())
-                .filter(installation -> installation.getStatus() == ConnectionStatus.CONNECTED)
-                .flatMap(installation -> connections.findByProviderAndExternalWorkspaceIdAndExternalUserIdAndStatus(
-                                PlatformProvider.SLACK, event.workspaceId(), event.actorUserId(), ConnectionStatus.CONNECTED)
-                        .filter(connection -> connection.getInstallationId().equals(installation.getId())))
-                .filter(connection -> users.findById(connection.getUserId())
-                        .filter(user -> user.getStatus() == UserStatus.ACTIVE).isPresent())
-                .ifPresent(connection -> rules.findByConnectionIdAndEmoji(connection.getId(), event.reaction())
-                        .ifPresent(rule -> inbox.markPending(eventId, connection.getId(), rule.getCategory())));
+        installations.findForUpdate(PlatformProvider.SLACK, event.workspaceId())
+                .filter(installation -> installation.getStatus() == ConnectionStatus.CONNECTED
+                        || installation.getStatus() == ConnectionStatus.ERROR)
+                .ifPresent(installation -> connections.findByProviderAndExternalWorkspaceIdAndExternalUserIdAndStatusIn(
+                                PlatformProvider.SLACK, event.workspaceId(), event.actorUserId(),
+                                List.of(ConnectionStatus.CONNECTED, ConnectionStatus.ERROR))
+                        .filter(connection -> connection.getInstallationId().equals(installation.getId()))
+                        .filter(connection -> users.findById(connection.getUserId())
+                                .filter(user -> user.getStatus() == UserStatus.ACTIVE).isPresent())
+                        .ifPresent(connection -> rules.findByConnectionIdAndEmoji(connection.getId(), event.reaction())
+                                .ifPresent(rule -> {
+                                    if (installation.getStatus() == ConnectionStatus.ERROR
+                                            || connection.getStatus() == ConnectionStatus.ERROR) {
+                                        inbox.markWaiting(eventId, connection.getId(), rule.getCategory());
+                                    } else {
+                                        inbox.markPending(eventId, connection.getId(), rule.getCategory());
+                                    }
+                                })));
         return "";
     }
 

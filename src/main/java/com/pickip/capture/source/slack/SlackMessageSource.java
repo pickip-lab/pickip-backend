@@ -18,10 +18,14 @@ import java.util.Set;
 
 @Component
 public class SlackMessageSource implements MessageSource {
+    private static final Set<String> CONNECTION_ERRORS = Set.of(
+            "invalid_auth", "not_authed", "account_inactive", "token_expired",
+            "token_revoked", "missing_scope", "not_allowed_token_type", "team_access_not_granted");
     private static final Set<String> PERMANENT_ERRORS = Set.of(
             "message_not_found", "channel_not_found", "missing_scope", "no_permission",
             "not_in_channel", "invalid_auth", "not_authed", "account_inactive",
-            "invalid_arguments", "token_revoked", "not_allowed_token_type");
+            "invalid_arguments", "token_expired", "token_revoked", "not_allowed_token_type",
+            "team_access_not_granted");
     private final SlackProperties properties;
     private final RestClient client;
 
@@ -57,8 +61,10 @@ public class SlackMessageSource implements MessageSource {
     private String channelName(String token, String channelId) {
         try {
             JsonNode result = request(properties.conversationInfoUri(), token, "channel", channelId);
-            return isOk(result) ? value(result.get("channel"), "name") : null;
+            requireOk(result);
+            return value(result.get("channel"), "name");
         } catch (CaptureSourceException exception) {
+            if (exception.isConnectionFailure()) throw exception;
             return null;
         }
     }
@@ -67,11 +73,12 @@ public class SlackMessageSource implements MessageSource {
         if (authorId == null || authorId.startsWith("B")) return null;
         try {
             JsonNode result = request(properties.userInfoUri(), token, "user", authorId);
-            if (!isOk(result)) return null;
+            requireOk(result);
             JsonNode user = result.get("user");
             String name = value(user, "real_name");
             return name == null ? value(user, "name") : name;
         } catch (CaptureSourceException exception) {
+            if (exception.isConnectionFailure()) throw exception;
             return null;
         }
     }
@@ -95,7 +102,8 @@ public class SlackMessageSource implements MessageSource {
         if (isOk(response)) return;
         String error = value(response, "error");
         if (error == null) error = "UNKNOWN_SLACK_ERROR";
-        throw new CaptureSourceException(error, !PERMANENT_ERRORS.contains(error));
+        throw new CaptureSourceException(error, !PERMANENT_ERRORS.contains(error),
+                CONNECTION_ERRORS.contains(error));
     }
 
     private boolean isOk(JsonNode response) {
