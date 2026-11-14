@@ -12,13 +12,19 @@ public record CapturedMessageResponse(Long id, Long connectionId, PlatformProvid
                                       String channelId, String channelName, String messageTs,
                                       String messageText, String authorId, String authorName,
                                       String permalink, Instant messageCreatedAt, Instant capturedAt,
-                                      List<CategoryResponse> categories) {
+                                      boolean categoriesCustomized,
+                                      List<CategoryResponse> categories,
+                                      List<CategoryResponse> captureTriggers) {
     public static CapturedMessageResponse from(CapturedMessage message) {
         return new CapturedMessageResponse(message.id(), message.connectionId(), message.provider(),
                 message.workspaceId(), message.workspaceName(), message.channelId(), message.channelName(),
                 message.messageTs(), message.messageText(), message.authorId(), message.authorName(),
                 message.permalink(), message.messageCreatedAt(), message.capturedAt(),
+                message.categoriesCustomized(),
                 message.categories().stream()
+                        .map(category -> new CategoryResponse(category.category(), category.triggerEmoji()))
+                        .toList(),
+                message.captureTriggers().stream()
                         .map(category -> new CategoryResponse(category.category(), category.triggerEmoji()))
                         .toList());
     }

@@ -111,7 +111,7 @@ Docker Desktop이 실행된 상태에서 테스트합니다.
 - [Reaction Rule 설정 및 API](docs/reaction-rules/README.md)
 - [Slack Webhook 수신 및 검증](docs/slack-webhook/README.md)
 - [Slack 메시지 수집](docs/message-capture/README.md)
-- [수집 메시지 목록 및 상세 API](docs/message-inbox/README.md)
+- [수집 메시지 관리 API](docs/message-inbox/README.md)
 - [Architecture Decision Records](docs/adr/README.md)
 
 ## Database Conventions

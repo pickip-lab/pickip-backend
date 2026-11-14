@@ -38,6 +38,8 @@ class CaptureIntegrationTests {
 
     @BeforeEach
     void clean() {
+        jdbc.update("DELETE FROM captured_message_manual_categories");
+        jdbc.update("DELETE FROM deleted_captured_messages");
         jdbc.update("DELETE FROM captured_message_categories");
         jdbc.update("DELETE FROM captured_messages");
         jdbc.update("DELETE FROM slack_reaction_events");
