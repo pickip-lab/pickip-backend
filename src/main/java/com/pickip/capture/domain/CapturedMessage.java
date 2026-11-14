@@ -10,10 +10,14 @@ public record CapturedMessage(Long id, Long connectionId, PlatformProvider provi
                               String channelId, String channelName, String messageTs,
                               String messageText, String authorId, String authorName,
                               String permalink, Instant messageCreatedAt, Instant capturedAt,
-                              List<CapturedMessageCategory> categories) {
-    public CapturedMessage withCategories(List<CapturedMessageCategory> values) {
+                              boolean categoriesCustomized,
+                              List<CapturedMessageCategory> categories,
+                              List<CapturedMessageCategory> captureTriggers) {
+    public CapturedMessage withCategories(List<CapturedMessageCategory> effective,
+                                          List<CapturedMessageCategory> original) {
         return new CapturedMessage(id, connectionId, provider, workspaceId, workspaceName,
                 channelId, channelName, messageTs, messageText, authorId, authorName,
-                permalink, messageCreatedAt, capturedAt, List.copyOf(values));
+                permalink, messageCreatedAt, capturedAt, categoriesCustomized,
+                List.copyOf(effective), List.copyOf(original));
     }
 }

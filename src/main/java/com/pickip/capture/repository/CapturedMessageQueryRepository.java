@@ -25,7 +25,8 @@ public class CapturedMessageQueryRepository {
     private static final String COLUMNS = """
             m.id, m.connection_id, m.provider, m.workspace_id, m.workspace_name,
             m.channel_id, m.channel_name, m.message_ts, m.message_text,
-            m.author_id, m.author_name, m.permalink, m.message_created_at, m.captured_at
+            m.author_id, m.author_name, m.permalink, m.message_created_at, m.captured_at,
+            m.categories_customized_at
             """;
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -37,8 +38,12 @@ public class CapturedMessageQueryRepository {
         MapSqlParameterSource params = new MapSqlParameterSource("userId", userId)
                 .addValue("limit", limit);
         if (category != null) {
-            sql.append(" AND EXISTS (SELECT 1 FROM captured_message_categories c ")
-                    .append("WHERE c.captured_message_id = m.id AND c.category = :category)");
+            sql.append(" AND ((m.categories_customized_at IS NULL AND EXISTS (")
+                    .append("SELECT 1 FROM captured_message_categories c ")
+                    .append("WHERE c.captured_message_id = m.id AND c.category = :category)) ")
+                    .append("OR (m.categories_customized_at IS NOT NULL AND EXISTS (")
+                    .append("SELECT 1 FROM captured_message_manual_categories mc ")
+                    .append("WHERE mc.captured_message_id = m.id AND mc.category = :category)))");
             params.addValue("category", category.name());
         }
         if (provider != null) {
@@ -77,8 +82,27 @@ public class CapturedMessageQueryRepository {
         for (CategoryRow row : rows) {
             byMessage.computeIfAbsent(row.messageId(), ignored -> new ArrayList<>()).add(row.category());
         }
+        Map<Long, List<CapturedMessageCategory>> manual = new HashMap<>();
+        if (messages.stream().anyMatch(CapturedMessage::categoriesCustomized)) {
+            List<CategoryRow> overrides = jdbc.query("""
+                    SELECT captured_message_id, category
+                    FROM captured_message_manual_categories
+                    WHERE captured_message_id IN (:ids)
+                    ORDER BY captured_message_id, category
+                    """, new MapSqlParameterSource("ids", ids),
+                    (rs, rowNum) -> new CategoryRow(rs.getLong("captured_message_id"),
+                            new CapturedMessageCategory(ReactionCategory.valueOf(rs.getString("category")), null)));
+            for (CategoryRow row : overrides) {
+                manual.computeIfAbsent(row.messageId(), ignored -> new ArrayList<>()).add(row.category());
+            }
+        }
         return messages.stream()
-                .map(message -> message.withCategories(byMessage.getOrDefault(message.id(), List.of())))
+                .map(message -> {
+                    List<CapturedMessageCategory> original = byMessage.getOrDefault(message.id(), List.of());
+                    List<CapturedMessageCategory> effective = message.categoriesCustomized()
+                            ? manual.getOrDefault(message.id(), List.of()) : original;
+                    return message.withCategories(effective, original);
+                })
                 .toList();
     }
 
@@ -91,7 +115,8 @@ public class CapturedMessageQueryRepository {
                 rs.getString("message_ts"), rs.getString("message_text"),
                 rs.getString("author_id"), rs.getString("author_name"),
                 rs.getString("permalink"), instant(rs, "message_created_at"),
-                instant(rs, "captured_at"), List.of());
+                instant(rs, "captured_at"), rs.getObject("categories_customized_at") != null,
+                List.of(), List.of());
     }
 
     private Instant instant(ResultSet rs, String column) throws SQLException {

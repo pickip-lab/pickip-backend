@@ -4,6 +4,7 @@ import com.pickip.auth.domain.UserStatus;
 import com.pickip.auth.repository.UserRepository;
 import com.pickip.capture.domain.PendingCapture;
 import com.pickip.capture.repository.CaptureInboxRepository;
+import com.pickip.capture.repository.CapturedMessageMutationRepository;
 import com.pickip.capture.source.CaptureSourceException;
 import com.pickip.capture.source.MessageSourceRegistry;
 import com.pickip.platform.domain.ConnectionStatus;
@@ -24,6 +25,7 @@ import java.util.Optional;
 public class CaptureCoordinator {
     private static final Logger log = LoggerFactory.getLogger(CaptureCoordinator.class);
     private final CaptureInboxRepository inbox;
+    private final CapturedMessageMutationRepository mutations;
     private final CapturePersistenceService persistence;
     private final PlatformConnectionRepository connections;
     private final PlatformInstallationRepository installations;
@@ -32,10 +34,12 @@ public class CaptureCoordinator {
     private final MessageSourceRegistry sources;
     private final Clock clock;
 
-    public CaptureCoordinator(CaptureInboxRepository inbox, CapturePersistenceService persistence,
+    public CaptureCoordinator(CaptureInboxRepository inbox, CapturedMessageMutationRepository mutations,
+                              CapturePersistenceService persistence,
                               PlatformConnectionRepository connections, PlatformInstallationRepository installations,
                               UserRepository users, CredentialCipher cipher, MessageSourceRegistry sources, Clock clock) {
         this.inbox = inbox;
+        this.mutations = mutations;
         this.persistence = persistence;
         this.connections = connections;
         this.installations = installations;
@@ -67,6 +71,10 @@ public class CaptureCoordinator {
                     .filter(installation -> installation.getProvider() == PlatformProvider.SLACK)
                     .filter(installation -> installation.getExternalWorkspaceId().equals(event.workspaceId()));
             if (installed.isEmpty()) {
+                inbox.ignored(event);
+                return true;
+            }
+            if (mutations.isDeletedSource(connection.getUserId(), connection.getProvider(), event)) {
                 inbox.ignored(event);
                 return true;
             }

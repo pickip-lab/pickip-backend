@@ -18,3 +18,18 @@ Authorization: Bearer {{accessToken}}
 ### 상세
 GET {{baseUrl}}/api/v1/messages/{{messageId}}
 Authorization: Bearer {{accessToken}}
+
+### 카테고리 전체 교체
+PUT {{baseUrl}}/api/v1/messages/{{messageId}}/categories
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"categories":["DECISION","BOOKMARK"]}
+
+### 직접 설정한 카테고리 해제
+DELETE {{baseUrl}}/api/v1/messages/{{messageId}}/categories
+Authorization: Bearer {{accessToken}}
+
+### PICKIP에 저장된 메시지 삭제 (Slack 원본은 유지)
+DELETE {{baseUrl}}/api/v1/messages/{{messageId}}
+Authorization: Bearer {{accessToken}}
