@@ -14,10 +14,10 @@ import java.util.concurrent.atomic.AtomicReference;
 @Component
 public class DiscordGatewayListener extends ListenerAdapter {
     private static final Logger log = LoggerFactory.getLogger(DiscordGatewayListener.class);
-    private final DiscordReactionGatewayHandler handler;
+    private final DiscordGatewayRetryQueue retries;
     private final AtomicReference<String> sessionKey = new AtomicReference<>();
 
-    public DiscordGatewayListener(DiscordReactionGatewayHandler handler) { this.handler = handler; }
+    public DiscordGatewayListener(DiscordGatewayRetryQueue retries) { this.retries = retries; }
 
     @Override
     public void onReady(ReadyEvent event) {
@@ -32,11 +32,11 @@ public class DiscordGatewayListener extends ListenerAdapter {
         try {
             String customId = event.getEmoji().getType() == Emoji.Type.CUSTOM
                     ? event.getEmoji().asCustom().getId() : null;
-            handler.accept(currentSession, event.getResponseNumber(), event.getGuild().getId(),
-                    event.getUserId(), event.getChannel().getId(), event.getMessageId(),
-                    event.getEmoji().getName(), customId);
+            retries.submit(new DiscordGatewayReaction(currentSession, event.getResponseNumber(),
+                    event.getGuild().getId(), event.getUserId(), event.getChannel().getId(),
+                    event.getMessageId(), event.getEmoji().getName(), customId));
         } catch (RuntimeException exception) {
-            log.error("Discord Reaction을 수신함에 저장하지 못했습니다.", exception);
+            log.error("Discord Reaction 이벤트를 처리하지 못했습니다.", exception);
         }
     }
 }
