@@ -55,6 +55,28 @@ public class PlatformConnectionController {
                 .location(service.complete(PlatformProvider.DISCORD, code, state)).build();
     }
 
+    @GetMapping("/mattermost/authorize")
+    public ResponseEntity<Void> authorizeMattermost(JwtAuthenticationToken authentication) {
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .location(service.begin(userId(authentication), PlatformProvider.MATTERMOST)).build();
+    }
+
+    @GetMapping("/mattermost/callback")
+    public ResponseEntity<Void> callbackMattermost(@RequestParam(required = false) String code,
+                                                   @RequestParam String state,
+                                                   @RequestParam(required = false) String error) {
+        if (error != null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "MATTERMOST_OAUTH_DENIED",
+                    "Mattermost 연결이 승인되지 않았습니다.");
+        }
+        if (code == null || code.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_MATTERMOST_CALLBACK",
+                    "Mattermost 인증 코드가 없습니다.");
+        }
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .location(service.complete(PlatformProvider.MATTERMOST, code, state)).build();
+    }
+
     @GetMapping
     public List<PlatformConnectionResponse> list(JwtAuthenticationToken authentication) {
         return service.list(userId(authentication)).stream().map(PlatformConnectionResponse::from).toList();

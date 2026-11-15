@@ -48,6 +48,6 @@ Slack 메시지 조회에서 `invalid_auth`, `token_revoked`, `token_expired`, `
 
 ## 범위와 후속 작업
 
-현재 Slack은 일반 Workspace 설치만 지원합니다. Enterprise 조직 전체 설치는 `is_enterprise_install`을 거부합니다. Slack bot token의 메시지 조회 범위는 앱이 접근 가능한 대화로 제한됩니다. Discord 서버 연결은 [별도 문서](../discord-connection/README.md)에 설명합니다. Mattermost는 이후 `PlatformOAuthClient` 구현체와 callback을 추가할 수 있습니다.
+현재 Slack은 일반 Workspace 설치만 지원합니다. Enterprise 조직 전체 설치는 `is_enterprise_install`을 거부합니다. Slack bot token의 메시지 조회 범위는 앱이 접근 가능한 대화로 제한됩니다. [Discord 서버 연결](../discord-connection/README.md)과 [Mattermost 서버 연결](../mattermost-connection/README.md)은 별도 문서에 설명합니다.
 
 [Slack OAuth 설치 문서](https://docs.slack.dev/authentication/installing-with-oauth/) · [Slack reaction_added 문서](https://docs.slack.dev/reference/events/reaction_added/)

@@ -23,5 +23,11 @@ pickip:
       client-secret: test-discord-client-secret
       bot-token: test-discord-bot-token
       redirect-uri: http://localhost/api/v1/platform-connections/discord/callback
+    mattermost:
+      server-url: http://localhost:8065
+      client-id: test-mattermost-client-id
+      client-secret: test-mattermost-client-secret
+      bot-token: test-mattermost-bot-token
+      redirect-uri: http://localhost/api/v1/platform-connections/mattermost/callback
   capture:
     enabled: false
