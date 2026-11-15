@@ -29,6 +29,32 @@ public class PlatformConnectionController {
                 .location(service.complete(PlatformProvider.SLACK, code, state)).build();
     }
 
+    @GetMapping("/discord/authorize")
+    public ResponseEntity<Void> authorizeDiscord(JwtAuthenticationToken authentication) {
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .location(service.begin(userId(authentication), PlatformProvider.DISCORD)).build();
+    }
+
+    @GetMapping("/discord/callback")
+    public ResponseEntity<Void> callbackDiscord(@RequestParam(required = false) String code,
+                                                 @RequestParam String state,
+                                                 @RequestParam(required = false) String iss,
+                                                 @RequestParam(required = false) String error) {
+        if (error != null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "DISCORD_OAUTH_DENIED", "Discord 연결이 승인되지 않았습니다.");
+        }
+        if (!"https://discord.com".equals(iss)) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_DISCORD_ISSUER",
+                    "Discord 인증 응답의 발급자를 확인하지 못했습니다.");
+        }
+        if (code == null || code.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_DISCORD_CALLBACK",
+                    "Discord 인증 코드가 없습니다.");
+        }
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .location(service.complete(PlatformProvider.DISCORD, code, state)).build();
+    }
+
     @GetMapping
     public List<PlatformConnectionResponse> list(JwtAuthenticationToken authentication) {
         return service.list(userId(authentication)).stream().map(PlatformConnectionResponse::from).toList();

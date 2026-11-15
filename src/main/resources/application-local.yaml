@@ -21,3 +21,8 @@ pickip:
       client-secret: ${SLACK_CLIENT_SECRET:local-slack-client-secret}
       signing-secret: ${SLACK_SIGNING_SECRET:local-slack-signing-secret}
       redirect-uri: ${SLACK_REDIRECT_URI:https://example.invalid/api/v1/platform-connections/slack/callback}
+    discord:
+      client-id: ${DISCORD_CLIENT_ID:local-discord-client-id}
+      client-secret: ${DISCORD_CLIENT_SECRET:local-discord-client-secret}
+      bot-token: ${DISCORD_BOT_TOKEN:local-discord-bot-token}
+      redirect-uri: ${DISCORD_REDIRECT_URI:https://example.invalid/api/v1/platform-connections/discord/callback}
