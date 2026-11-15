@@ -26,3 +26,9 @@ pickip:
       client-secret: ${DISCORD_CLIENT_SECRET:local-discord-client-secret}
       bot-token: ${DISCORD_BOT_TOKEN:local-discord-bot-token}
       redirect-uri: ${DISCORD_REDIRECT_URI:https://example.invalid/api/v1/platform-connections/discord/callback}
+    mattermost:
+      server-url: ${MATTERMOST_SERVER_URL:https://mattermost.example.invalid}
+      client-id: ${MATTERMOST_CLIENT_ID:local-mattermost-client-id}
+      client-secret: ${MATTERMOST_CLIENT_SECRET:local-mattermost-client-secret}
+      bot-token: ${MATTERMOST_BOT_TOKEN:local-mattermost-bot-token}
+      redirect-uri: ${MATTERMOST_REDIRECT_URI:https://example.invalid/api/v1/platform-connections/mattermost/callback}

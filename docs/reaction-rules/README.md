@@ -6,7 +6,7 @@ PICKIP 사용자는 자신의 플랫폼 연결마다 어떤 Reaction을 어느 �
 
 Slack 연결에는 `reaction_added` 이벤트의 `reaction` 필드와 **정확히 같은 이름**을 입력합니다. 예를 들어 `thumbsup`, `white_check_mark`, `bulb`를 사용합니다. `✅` 같은 화면용 Unicode 문자나 `:thumbsup:`처럼 양쪽에 콜론을 붙인 표기는 받지 않습니다. 피부색 변형은 `thumbsup::skin-tone-2` 형식을 사용할 수 있습니다. Slack 사용자 정의 이모지도 이벤트에서 전달되는 이름으로 등록합니다.
 
-이모지의 원시 식별자는 플랫폼마다 다르므로 플랫폼별 처리기로 검증합니다. 현재는 Slack만 지원하며 Discord와 Mattermost 연결에 규칙 API를 호출하면 `UNSUPPORTED_PLATFORM_RULE`을 반환합니다.
+이모지의 원시 식별자는 플랫폼마다 다르므로 플랫폼별 처리기로 검증합니다. Discord에서는 Unicode 이모지 문자 또는 `custom:<이모지 ID>`를 사용합니다. Mattermost 연결에 규칙 API를 호출하면 아직 `UNSUPPORTED_PLATFORM_RULE`을 반환합니다.
 
 ## API
 
@@ -27,6 +27,6 @@ Slack 연결에는 `reaction_added` 이벤트의 `reaction` 필드와 **정확�
 
 같은 연결에서 동일 이모지의 규칙은 하나만 허용합니다. 중복 등록 또는 중복되게 수정하면 `409 DUPLICATE_REACTION_RULE`을 반환합니다. 다른 연결에는 같은 이모지를 별도로 등록할 수 있습니다. 연결이 해제되어도 규칙은 유지되며, 사용자가 자신의 해제된 연결의 규칙을 조회·수정할 수 있습니다.
 
-규칙 변경은 **이후 수신되는 Reaction**부터 적용합니다. 이미 수집된 메시지의 카테고리는 소급 변경하지 않습니다. 등록되지 않은 Reaction은 후속 이벤트 수집 기능에서 무시합니다. 현재 PR은 규칙 관리만 구현하며 Slack Webhook과 메시지 수집은 포함하지 않습니다.
+규칙 변경은 **이후 수신되는 Reaction**부터 적용합니다. 이미 수집된 메시지의 카테고리는 소급 변경하지 않습니다. 등록되지 않은 Reaction은 무시합니다.
 
 [`http/reaction-rules.http`](../../http/reaction-rules.http)에서 요청 예시를 사용할 수 있습니다. Slack Reaction 이름은 [Slack 이벤트 문서](https://docs.slack.dev/reference/events/reaction_added/)의 `reaction` 필드를 참고합니다.

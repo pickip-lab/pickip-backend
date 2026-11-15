@@ -74,6 +74,12 @@ pickip:
           capacity: ${DISCORD_GATEWAY_RETRY_CAPACITY:1000}
           initial-delay: ${DISCORD_GATEWAY_RETRY_INITIAL_DELAY:5s}
           max-delay: ${DISCORD_GATEWAY_RETRY_MAX_DELAY:1m}
+    mattermost:
+      server-url: ${MATTERMOST_SERVER_URL}
+      client-id: ${MATTERMOST_CLIENT_ID}
+      client-secret: ${MATTERMOST_CLIENT_SECRET}
+      bot-token: ${MATTERMOST_BOT_TOKEN}
+      redirect-uri: ${MATTERMOST_REDIRECT_URI}
   capture:
     enabled: true
     poll-interval: 5s

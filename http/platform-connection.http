@@ -9,6 +9,10 @@ Authorization: Bearer {{accessToken}}
 GET {{baseUrl}}/api/v1/platform-connections/discord/authorize
 Authorization: Bearer {{accessToken}}
 
+### Mattermost 서버 연결 시작: Location으로 이동해 사용자 권한 승인
+GET {{baseUrl}}/api/v1/platform-connections/mattermost/authorize
+Authorization: Bearer {{accessToken}}
+
 ### 내 연결 목록
 GET {{baseUrl}}/api/v1/platform-connections
 Authorization: Bearer {{accessToken}}
