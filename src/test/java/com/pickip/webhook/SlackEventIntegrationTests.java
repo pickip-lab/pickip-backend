@@ -129,6 +129,24 @@ class SlackEventIntegrationTests {
     }
 
     @Test
+    void directAndGroupMessagesAreNeverQueued() throws Exception {
+        Long owner = user();
+        Long connection = connection(owner, "T1", "U-ACTOR", "CONNECTED");
+        rule(connection, "bulb", "IDEA");
+        String direct = reaction("Ev-DM", "T1", "U-ACTOR", "bulb", "message")
+                .replace("\"channel\":\"C1\"", "\"channel\":\"D1\",\"channel_type\":\"im\"");
+        String group = reaction("Ev-MPIM", "T1", "U-ACTOR", "bulb", "message")
+                .replace("\"channel\":\"C1\"", "\"channel\":\"G1\",\"channel_type\":\"mpim\"");
+
+        signed(direct, Instant.now().getEpochSecond()).andExpect(status().isOk());
+        signed(group, Instant.now().getEpochSecond()).andExpect(status().isOk());
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM reaction_events WHERE status = 'PENDING'", Integer.class))
+                .isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM reaction_events", Integer.class)).isZero();
+    }
+
+    @Test
     void equalExternalEventIdsFromDifferentProvidersAreIndependent() throws Exception {
         Long owner = user();
         Long slackConnection = connection(owner, "W1", "ACTOR", "CONNECTED");

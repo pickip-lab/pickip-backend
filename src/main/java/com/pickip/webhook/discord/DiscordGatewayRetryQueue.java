@@ -4,8 +4,10 @@ import com.pickip.platform.config.DiscordGatewayRetryProperties;
 import com.pickip.webhook.retry.ReactionIngressRetryQueue;
 import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Component;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 @Component
+@ConditionalOnProperty(prefix = "pickip.platform.discord", name = "enabled", havingValue = "true")
 public class DiscordGatewayRetryQueue {
     private final ReactionIngressRetryQueue<DiscordGatewayReaction> queue;
 

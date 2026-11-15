@@ -3,6 +3,7 @@ package com.pickip.platform.service;
 import com.pickip.auth.service.AuthService;
 import com.pickip.auth.service.TokenCryptoService;
 import com.pickip.common.exception.ApiException;
+import com.pickip.common.persistence.TransactionKeyLock;
 import com.pickip.platform.config.PlatformProperties;
 import com.pickip.platform.domain.*;
 import com.pickip.platform.oauth.PlatformOAuthClient;
@@ -13,6 +14,8 @@ import com.pickip.platform.repository.PlatformInstallationRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 import java.net.URI;
 import java.time.Clock;
@@ -31,12 +34,15 @@ public class PlatformConnectionService {
     private final PlatformEventQueue eventQueue;
     private final AuthService auth;
     private final Clock clock;
+    private final TransactionTemplate transactions;
+    private final TransactionKeyLock keyLock;
 
     public PlatformConnectionService(PlatformProperties properties, PlatformOAuthClientRegistry clients,
                                      PlatformConnectionRepository connections, PlatformInstallationRepository installations,
                                      PlatformConnectionAttemptRepository attempts,
                                      TokenCryptoService tokens, CredentialCipher cipher,
-                                     PlatformEventQueue eventQueue, AuthService auth, Clock clock) {
+                                     PlatformEventQueue eventQueue, AuthService auth, Clock clock,
+                                     PlatformTransactionManager transactionManager, TransactionKeyLock keyLock) {
         this.properties = properties;
         this.clients = clients;
         this.connections = connections;
@@ -47,6 +53,8 @@ public class PlatformConnectionService {
         this.eventQueue = eventQueue;
         this.auth = auth;
         this.clock = clock;
+        this.transactions = new TransactionTemplate(transactionManager);
+        this.keyLock = keyLock;
     }
 
     @Transactional
@@ -60,16 +68,37 @@ public class PlatformConnectionService {
         return client.buildAuthorizationUri(state);
     }
 
-    @Transactional
     public URI complete(PlatformProvider provider, String code, String state) {
+        String stateHash = tokens.hash(state);
+        transactions.executeWithoutResult(ignored -> {
+            Instant now = clock.instant();
+            PlatformConnectionAttempt attempt = attempts.findByStateHashForUpdate(stateHash)
+                    .orElseThrow(this::invalidAttempt);
+            if (attempt.getProvider() != provider || !attempt.canConsumeAt(now)) {
+                throw invalidAttempt();
+            }
+            auth.getUser(attempt.getUserId());
+            attempt.claim(now);
+        });
+        ConnectedWorkspace workspace = clients.get(provider).exchange(code);
+        if (workspace == null || blank(workspace.workspaceId()) || blank(workspace.workspaceName())
+                || blank(workspace.userId()) || blank(workspace.credential())
+                || workspace.workspaceId().length() > 255 || workspace.workspaceName().length() > 255
+                || workspace.userId().length() > 255) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "INVALID_PLATFORM_WORKSPACE", "플랫폼 연결 결과가 올바르지 않습니다.");
+        }
+        return transactions.execute(ignored -> finishConnection(provider, stateHash, workspace));
+    }
+
+    private URI finishConnection(PlatformProvider provider, String stateHash, ConnectedWorkspace workspace) {
         Instant now = clock.instant();
-        PlatformConnectionAttempt attempt = attempts.findByStateHashForUpdate(tokens.hash(state))
-                .orElseThrow(() -> invalidAttempt());
-        if (attempt.getProvider() != provider || !attempt.canConsumeAt(now)) {
+        PlatformConnectionAttempt attempt = attempts.findByStateHashForUpdate(stateHash)
+                .orElseThrow(this::invalidAttempt);
+        if (attempt.getProvider() != provider || !attempt.canFinalizeAt(now)) {
             throw invalidAttempt();
         }
         auth.getUser(attempt.getUserId());
-        ConnectedWorkspace workspace = clients.get(provider).exchange(code);
+        keyLock.lock("platform:" + provider.name(), workspace.workspaceId());
         connections.findByProviderAndExternalWorkspaceIdAndExternalUserIdAndStatusIn(
                         provider, workspace.workspaceId(), workspace.userId(),
                         List.of(ConnectionStatus.CONNECTED, ConnectionStatus.ERROR))
@@ -108,6 +137,8 @@ public class PlatformConnectionService {
                 .queryParam("connectionId", connection.getId())
                 .build().encode().toUri();
     }
+
+    private boolean blank(String value) { return value == null || value.isBlank(); }
 
     @Transactional(readOnly = true)
     public List<PlatformConnection> list(Long userId) {

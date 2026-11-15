@@ -11,6 +11,7 @@ PICKIP은 운영자가 설정한 Mattermost 서버 **한 곳**에 사용자 계�
 
 | 환경변수 | 설명 |
 |---|---|
+| `MATTERMOST_ENABLED` | Mattermost 연결 기능 활성화. 기본값 `false`; 활성화하면 아래 서버·OAuth·봇 설정이 필수입니다. |
 | `MATTERMOST_SERVER_URL` | OAuth 앱을 등록한 Mattermost 서버의 기본 URL |
 | `MATTERMOST_CLIENT_ID` | 해당 서버의 OAuth 앱 Client ID |
 | `MATTERMOST_CLIENT_SECRET` | 해당 서버의 OAuth 앱 Client Secret |
@@ -37,10 +38,10 @@ PICKIP은 운영자가 설정한 Mattermost 서버 **한 곳**에 사용자 계�
 
 1. 봇 계정을 수집할 공개·비공개 채널에 참여시킵니다. 봇은 해당 채널의 게시글을 읽을 수 있어야 합니다.
 2. 사용자 연결에 Reaction Rule을 등록합니다. Mattermost의 `emoji_name`을 사용하며 `white_check_mark`처럼 콜론 없이 입력합니다.
-3. `MATTERMOST_WEBSOCKET_ENABLED=true`로 실행합니다. PICKIP은 봇 토큰으로 `/api/v4/websocket`에 연결하여 `reaction_added` 이벤트를 수신합니다.
+3. `MATTERMOST_ENABLED=true`와 `MATTERMOST_WEBSOCKET_ENABLED=true`로 실행합니다. PICKIP은 봇 토큰으로 `/api/v4/websocket`에 연결하여 `reaction_added` 이벤트를 수신합니다.
 4. 이벤트의 사용자·이모지·채널·게시글 ID를 규칙과 대조한 뒤, 봇 토큰으로 게시글, 채널, 작성자, 팀을 조회합니다. 채널 유형이 공개(`O`) 또는 비공개(`P`)일 때만 메시지를 저장합니다. DM(`D`)과 그룹 DM(`G`)은 저장하지 않습니다.
 
-동일한 Reaction은 서버 주소·사용자·게시글·이모지·생성 시각으로 만든 이벤트 ID를 통해 한 번 처리합니다. WebSocket 연결이 끊기면 1초부터 최대 60초까지 간격을 늘리며 재연결하고, 주기적으로 ping/pong을 확인합니다. DB 저장 실패는 메모리 대기열에서 재시도합니다. 대기열이 가득 차거나 PICKIP이 중단된 동안의 이벤트는 자동 재생되지 않으므로, 운영 환경에서는 `/actuator/health`의 `mattermostWebSocket` 상태와 `retryDropped`를 모니터링해야 합니다.
+동일한 Reaction은 서버 주소·사용자·게시글·이모지·생성 시각으로 만든 이벤트 ID를 통해 한 번 처리합니다. WebSocket 연결이 끊기면 1초부터 최대 60초까지 간격을 늘리며 재연결하고, 주기적으로 ping/pong을 확인합니다. DB 저장 실패는 메모리 대기열에서 재시도하고 정상 종료 시 진행 중인 저장을 최대 2초 기다립니다. 형식이 잘못된 Reaction 이벤트는 내용 없이 경고 로그와 `invalidEvents` 건수로 기록합니다. 대기열이 가득 차거나 PICKIP이 중단된 동안의 이벤트는 자동 재생되지 않으므로, 운영 환경에서는 `/actuator/health`의 `mattermostWebSocket` 상태와 `retryDropped`를 모니터링해야 합니다. 이벤트가 한 번이라도 버려지거나 형식 오류가 발생하면 재시작 전까지 헬스 상태는 `DOWN`입니다.
 
 게시글 API에서 봇 토큰 무효가 확인되면 설치 연결을 오류 상태로 두고 재연결을 기다립니다. 채널 접근 거부, 삭제된 게시글, 지원하지 않는 채널 유형은 해당 이벤트만 실패 처리합니다. 저장된 메시지에는 게시글 본문과 작성자·채널 정보, 팀 경로를 포함한 permalink를 기록합니다.
 

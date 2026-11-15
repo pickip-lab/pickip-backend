@@ -9,6 +9,8 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import java.time.Duration;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriComponentsBuilder;
 import java.net.URI;
@@ -22,7 +24,10 @@ public class SlackOAuthClient implements PlatformOAuthClient {
 
     public SlackOAuthClient(SlackProperties properties) {
         this.properties = properties;
-        this.restClient = RestClient.create();
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofSeconds(3));
+        factory.setReadTimeout(Duration.ofSeconds(5));
+        this.restClient = RestClient.builder().requestFactory(factory).build();
     }
 
     @Override public PlatformProvider provider() { return PlatformProvider.SLACK; }
@@ -50,7 +55,9 @@ public class SlackOAuthClient implements PlatformOAuthClient {
             if (response == null || !response.ok() || response.enterpriseInstall()
                     || !"bot".equals(response.tokenType()) || blank(response.accessToken())
                     || response.team() == null || blank(response.team().id())
-                    || response.authedUser() == null || blank(response.authedUser().id())) {
+                    || response.authedUser() == null || blank(response.authedUser().id())
+                    || response.team().id().length() > 255 || response.authedUser().id().length() > 255
+                    || (!blank(response.team().name()) && response.team().name().length() > 255)) {
                 throw new ApiException(BAD_GATEWAY, "SLACK_OAUTH_ERROR", "Slack Workspace 연결 결과가 올바르지 않습니다.");
             }
             return new ConnectedWorkspace(response.team().id(),

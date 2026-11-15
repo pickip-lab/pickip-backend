@@ -16,7 +16,11 @@ public class SocialOAuthClientRegistry {
 
     public SocialOAuthClientRegistry(List<SocialOAuthClient> clients) {
         EnumMap<SocialProvider, SocialOAuthClient> mappedClients = new EnumMap<>(SocialProvider.class);
-        clients.forEach(client -> mappedClients.put(client.provider(), client));
+        for (SocialOAuthClient client : clients) {
+            if (mappedClients.putIfAbsent(client.provider(), client) != null) {
+                throw new IllegalStateException("중복된 소셜 OAuth 구현체: " + client.provider());
+            }
+        }
         this.clients = Map.copyOf(mappedClients);
     }
 

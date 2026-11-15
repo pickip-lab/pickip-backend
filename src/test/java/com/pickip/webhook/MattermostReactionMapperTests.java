@@ -37,6 +37,7 @@ class MattermostReactionMapperTests {
         assertThat(mapper.map("not json")).isEmpty();
         assertThat(mapper.map(frame(123, "bad-id", "white_check_mark"))).isEmpty();
         assertThat(mapper.map(frame(123, ACTOR, "✅"))).isEmpty();
+        assertThat(mapper.invalidEventCount()).isEqualTo(3);
     }
 
     private static String frame(long created, String actor, String emoji) {

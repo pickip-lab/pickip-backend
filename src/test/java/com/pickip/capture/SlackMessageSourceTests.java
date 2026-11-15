@@ -90,6 +90,36 @@ class SlackMessageSourceTests {
                 });
     }
 
+    @Test
+    void refusesGroupDmEvenWhenReactionResponseContainsMessage() {
+        respond("/reactions.get", "{\"ok\":true,\"type\":\"message\",\"message\":{"
+                + "\"ts\":\"1234567890.123456\",\"text\":\"Private\"}}");
+        respond("/conversations.info", "{\"ok\":true,\"channel\":{\"is_mpim\":true}}");
+        server.start();
+
+        assertThatThrownBy(() -> source().fetch("xoxb-secret", "G1", "1234567890.123456"))
+                .isInstanceOfSatisfying(CaptureSourceException.class, exception -> {
+                    assertThat(exception.getErrorCode()).isEqualTo("UNSUPPORTED_CONVERSATION");
+                    assertThat(exception.isRetryable()).isFalse();
+                });
+    }
+
+    @Test
+    void respectsSlackRetryAfterOnRateLimit() {
+        server.createContext("/reactions.get", exchange -> {
+            exchange.getResponseHeaders().set("Retry-After", "120");
+            exchange.sendResponseHeaders(429, -1);
+            exchange.close();
+        });
+        server.start();
+
+        assertThatThrownBy(() -> source().fetch("xoxb-secret", "C1", "1234567890.123456"))
+                .isInstanceOfSatisfying(CaptureSourceException.class, exception -> {
+                    assertThat(exception.getErrorCode()).isEqualTo("ratelimited");
+                    assertThat(exception.getRetryAfter().getSeconds()).isEqualTo(120);
+                });
+    }
+
     private SlackMessageSource source() {
         return new SlackMessageSource(new SlackProperties("id", "secret", "sign", "redirect",
                 "authorize", "token", "scope", base + "/reactions.get",

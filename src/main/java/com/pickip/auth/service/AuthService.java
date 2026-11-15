@@ -14,9 +14,12 @@ import com.pickip.auth.repository.SocialAccountRepository;
 import com.pickip.auth.repository.SocialLoginAttemptRepository;
 import com.pickip.auth.repository.UserRepository;
 import com.pickip.common.exception.ApiException;
+import com.pickip.common.persistence.TransactionKeyLock;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
@@ -35,6 +38,8 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final SocialLoginAttemptRepository loginAttemptRepository;
     private final Clock clock;
+    private final TransactionTemplate transactions;
+    private final TransactionKeyLock keyLock;
 
     public AuthService(AuthProperties properties,
                        SocialOAuthClientRegistry clientRegistry,
@@ -44,7 +49,7 @@ public class AuthService {
                        SocialAccountRepository socialAccountRepository,
                        RefreshTokenRepository refreshTokenRepository,
                        SocialLoginAttemptRepository loginAttemptRepository,
-                       Clock clock) {
+                       Clock clock, PlatformTransactionManager transactionManager, TransactionKeyLock keyLock) {
         this.properties = properties;
         this.clientRegistry = clientRegistry;
         this.tokenCryptoService = tokenCryptoService;
@@ -54,6 +59,8 @@ public class AuthService {
         this.refreshTokenRepository = refreshTokenRepository;
         this.loginAttemptRepository = loginAttemptRepository;
         this.clock = clock;
+        this.transactions = new TransactionTemplate(transactionManager);
+        this.keyLock = keyLock;
     }
 
     @Transactional
@@ -74,28 +81,33 @@ public class AuthService {
         return clientRegistry.get(provider).buildAuthorizationUri(state);
     }
 
-    @Transactional
     public URI completeSocialLogin(SocialProvider provider, String authorizationCode, String state) {
-        Instant now = clock.instant();
-        SocialLoginAttempt attempt = loginAttemptRepository.findByStateHashForUpdate(tokenCryptoService.hash(state))
-                .orElseThrow(() -> invalidSocialLogin("로그인 state가 올바르지 않습니다."));
-        if (attempt.getProvider() != provider || !attempt.canCompleteAt(now)) {
-            throw invalidSocialLogin("만료되었거나 이미 사용된 로그인 요청입니다.");
-        }
-
+        String stateHash = tokenCryptoService.hash(state);
+        transactions.executeWithoutResult(ignored -> {
+            Instant now = clock.instant();
+            SocialLoginAttempt attempt = loginAttemptRepository.findByStateHashForUpdate(stateHash)
+                    .orElseThrow(() -> invalidSocialLogin("로그인 state가 올바르지 않습니다."));
+            if (attempt.getProvider() != provider || !attempt.canCompleteAt(now)) {
+                throw invalidSocialLogin("만료되었거나 이미 사용된 로그인 요청입니다.");
+            }
+            attempt.claim(now);
+        });
         SocialProfile profile = clientRegistry.get(provider).fetchProfile(authorizationCode);
-        User user = findOrCreateUser(provider, profile, now);
-        ensureActive(user);
-
-        String exchangeCode = tokenCryptoService.randomToken();
-        attempt.complete(user.getId(), tokenCryptoService.hash(exchangeCode),
-                now.plus(properties.exchangeCodeTtl()), now);
-
-        return UriComponentsBuilder.fromUriString(attempt.getAppRedirectUri())
-                .queryParam("code", exchangeCode)
-                .build()
-                .encode()
-                .toUri();
+        return transactions.execute(ignored -> {
+            Instant now = clock.instant();
+            SocialLoginAttempt attempt = loginAttemptRepository.findByStateHashForUpdate(stateHash)
+                    .orElseThrow(() -> invalidSocialLogin("로그인 state가 올바르지 않습니다."));
+            if (attempt.getProvider() != provider || !attempt.canFinalizeAt(now)) {
+                throw invalidSocialLogin("만료되었거나 이미 사용된 로그인 요청입니다.");
+            }
+            User user = findOrCreateUser(provider, profile, now);
+            ensureActive(user);
+            String exchangeCode = tokenCryptoService.randomToken();
+            attempt.complete(user.getId(), tokenCryptoService.hash(exchangeCode),
+                    now.plus(properties.exchangeCodeTtl()), now);
+            return UriComponentsBuilder.fromUriString(attempt.getAppRedirectUri())
+                    .queryParam("code", exchangeCode).build().encode().toUri();
+        });
     }
 
     @Transactional
@@ -143,10 +155,19 @@ public class AuthService {
     }
 
     private User findOrCreateUser(SocialProvider provider, SocialProfile profile, Instant now) {
+        if (profile.providerUserId() == null || profile.providerUserId().isBlank()
+                || profile.providerUserId().length() > 255
+                || tooLong(profile.email(), 320) || tooLong(profile.displayName(), 100)
+                || tooLong(profile.profileImageUrl(), 2048)) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "INVALID_SOCIAL_PROFILE", "소셜 사용자 정보가 올바르지 않습니다.");
+        }
+        keyLock.lock("social:" + provider.name(), profile.providerUserId());
         return socialAccountRepository.findByProviderAndProviderUserId(provider, profile.providerUserId())
                 .map(account -> updateExistingUser(account, profile, now))
                 .orElseGet(() -> createUser(provider, profile, now));
     }
+
+    private boolean tooLong(String value, int maximum) { return value != null && value.length() > maximum; }
 
     private User updateExistingUser(SocialAccount account, SocialProfile profile, Instant now) {
         User user = userRepository.findById(account.getUserId())

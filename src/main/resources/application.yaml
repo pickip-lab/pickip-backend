@@ -57,10 +57,11 @@ pickip:
       conversation-info-uri: https://slack.com/api/conversations.info
       user-info-uri: https://slack.com/api/users.info
     discord:
-      client-id: ${DISCORD_CLIENT_ID}
-      client-secret: ${DISCORD_CLIENT_SECRET}
-      bot-token: ${DISCORD_BOT_TOKEN}
-      redirect-uri: ${DISCORD_REDIRECT_URI}
+      enabled: ${DISCORD_ENABLED:false}
+      client-id: ${DISCORD_CLIENT_ID:}
+      client-secret: ${DISCORD_CLIENT_SECRET:}
+      bot-token: ${DISCORD_BOT_TOKEN:}
+      redirect-uri: ${DISCORD_REDIRECT_URI:}
       authorization-uri: https://discord.com/oauth2/authorize
       token-uri: https://discord.com/api/v10/oauth2/token
       current-user-uri: https://discord.com/api/v10/users/@me
@@ -75,11 +76,12 @@ pickip:
           initial-delay: ${DISCORD_GATEWAY_RETRY_INITIAL_DELAY:5s}
           max-delay: ${DISCORD_GATEWAY_RETRY_MAX_DELAY:1m}
     mattermost:
-      server-url: ${MATTERMOST_SERVER_URL}
-      client-id: ${MATTERMOST_CLIENT_ID}
-      client-secret: ${MATTERMOST_CLIENT_SECRET}
-      bot-token: ${MATTERMOST_BOT_TOKEN}
-      redirect-uri: ${MATTERMOST_REDIRECT_URI}
+      enabled: ${MATTERMOST_ENABLED:false}
+      server-url: ${MATTERMOST_SERVER_URL:}
+      client-id: ${MATTERMOST_CLIENT_ID:}
+      client-secret: ${MATTERMOST_CLIENT_SECRET:}
+      bot-token: ${MATTERMOST_BOT_TOKEN:}
+      redirect-uri: ${MATTERMOST_REDIRECT_URI:}
       capture:
         websocket-enabled: ${MATTERMOST_WEBSOCKET_ENABLED:false}
         retry-capacity: ${MATTERMOST_RETRY_CAPACITY:1000}
@@ -88,3 +90,9 @@ pickip:
   capture:
     enabled: true
     poll-interval: 5s
+  maintenance:
+    event-retention: 90d
+    connection-wait-limit: 60d
+    auth-retention: 30d
+    batch-size: 1000
+    interval: 1h

@@ -3,6 +3,8 @@ package com.pickip.platform;
 import com.pickip.TestcontainersConfiguration;
 import com.pickip.platform.domain.ConnectedWorkspace;
 import com.pickip.platform.oauth.slack.SlackOAuthClient;
+import com.pickip.platform.service.PlatformConnectionService;
+import com.pickip.platform.domain.PlatformProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,10 +16,16 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.util.UriComponentsBuilder;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -32,6 +40,7 @@ class PlatformConnectionIntegrationTests {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @MockitoSpyBean SlackOAuthClient slack;
+    @Autowired PlatformConnectionService platforms;
 
     @BeforeEach
     void clean() {
@@ -103,6 +112,49 @@ class PlatformConnectionIntegrationTests {
         mvc.perform(get("/api/v1/platform-connections")
                         .with(jwt().jwt(token -> token.subject(owner.toString()))))
                 .andExpect(jsonPath("$[0].status").value("DISCONNECTED"));
+    }
+
+    @Test
+    void providerExchangeRunsOutsideDatabaseTransaction() throws Exception {
+        Long owner = createUser();
+        String state = begin(owner);
+        AtomicBoolean duringTransaction = new AtomicBoolean(true);
+        doAnswer(invocation -> {
+            duringTransaction.set(TransactionSynchronizationManager.isActualTransactionActive());
+            return new ConnectedWorkspace("T-no-lock", "Team", "U1", "xoxb-token");
+        }).when(slack).exchange("no-lock-code");
+
+        platforms.complete(PlatformProvider.SLACK, "no-lock-code", state);
+
+        assertThat(duringTransaction).isFalse();
+    }
+
+    @Test
+    void simultaneousFirstConnectionsShareOneInstallation() throws Exception {
+        Long firstUser = createUser();
+        Long secondUser = createUser();
+        String firstState = begin(firstUser);
+        String secondState = begin(secondUser);
+        doReturn(new ConnectedWorkspace("T-shared", "Team", "U1", "xoxb-one"))
+                .when(slack).exchange("first-concurrent-code");
+        doReturn(new ConnectedWorkspace("T-shared", "Team", "U2", "xoxb-two"))
+                .when(slack).exchange("second-concurrent-code");
+        CountDownLatch start = new CountDownLatch(1);
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var first = workers.submit(() -> {
+                start.await();
+                return platforms.complete(PlatformProvider.SLACK, "first-concurrent-code", firstState);
+            });
+            var second = workers.submit(() -> {
+                start.await();
+                return platforms.complete(PlatformProvider.SLACK, "second-concurrent-code", secondState);
+            });
+            start.countDown();
+            first.get(10, TimeUnit.SECONDS);
+            second.get(10, TimeUnit.SECONDS);
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM platform_installations", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM platform_connections", Integer.class)).isEqualTo(2);
     }
 
     @Test

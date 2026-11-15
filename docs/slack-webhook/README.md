@@ -18,6 +18,7 @@ Slack 이벤트는 공통 `ReactionEvent`로 변환되어 [플랫폼 공통 수�
 - `event_id`를 고유 키로 저장합니다. Slack 재전송을 받아도 같은 이벤트를 다시 분류하지 않습니다.
 - `team_id`로 Workspace 설치를, `event.user`로 사용자 연결을 찾습니다. `authorizations.user_id`와 메시지 작성자 `item_user`는 수집 소유자가 아닙니다.
 - 메시지 Reaction이며 해당 사용자의 규칙이 있으면 연결 ID와 카테고리를 수신함에 스냅샷으로 저장하고 `PENDING` 상태로 둡니다.
+- DM과 그룹 DM은 수집하지 않습니다. 이벤트의 `channel_type` 또는 DM 채널 ID를 확인하고, 채널 유형이 모호한 경우 메시지 조회 단계에서 `conversations.info`의 대화 유형을 확인합니다.
 - 연결이 `ERROR`라면 같은 규칙에 맞는 이벤트를 `WAITING_CONNECTION`으로 보관하고 OAuth 재연결 후 처리합니다.
 - 파일 Reaction, 연결되지 않은 사용자, 등록되지 않은 Emoji, 비활성 연결 등의 이벤트는 `IGNORED`로 기록합니다. 나중에 규칙을 추가하더라도 같은 이벤트 재전송은 처리되지 않습니다.
 - 이 요청 중에는 Slack API로 원본 메시지를 가져오지 않습니다. 별도 수집 작업이 `PENDING` 이벤트를 처리합니다.

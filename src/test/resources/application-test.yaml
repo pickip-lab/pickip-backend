@@ -19,11 +19,13 @@ pickip:
       signing-secret: test-slack-signing-secret
       redirect-uri: http://localhost/api/v1/platform-connections/slack/callback
     discord:
+      enabled: true
       client-id: test-discord-client-id
       client-secret: test-discord-client-secret
       bot-token: test-discord-bot-token
       redirect-uri: http://localhost/api/v1/platform-connections/discord/callback
     mattermost:
+      enabled: true
       server-url: http://localhost:8065
       client-id: test-mattermost-client-id
       client-secret: test-mattermost-client-secret

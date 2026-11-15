@@ -7,6 +7,7 @@ import com.pickip.platform.config.MattermostProperties;
 import com.pickip.platform.domain.PlatformProvider;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
@@ -16,6 +17,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 @Component
+@ConditionalOnProperty(prefix = "pickip.platform.mattermost", name = "enabled", havingValue = "true")
 public class MattermostMessageSource implements MessageSource {
     private final String apiUrl;
     private final String serverUrl;

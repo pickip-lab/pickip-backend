@@ -40,4 +40,13 @@ class DiscordGatewayHealthIndicatorTests {
 
         assertThat(health.health().getStatus()).isEqualTo(Status.UP);
     }
+
+    @Test
+    void remainsUnhealthyAfterAnEventWasDropped() {
+        when(lifecycle.status()).thenReturn("CONNECTED");
+        when(retries.capacity()).thenReturn(10);
+        when(retries.droppedCount()).thenReturn(1L);
+
+        assertThat(health.health().getStatus()).isEqualTo(Status.DOWN);
+    }
 }

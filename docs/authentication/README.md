@@ -49,6 +49,8 @@ http://localhost:8080/api/v1/auth/oauth/kakao/callback
 6. PICKIP 토큰 대신 짧게 만료되는 일회용 교환 코드만 앱 callback URI로 전달합니다.
 7. 앱이 교환 코드와 `codeVerifier`를 서버로 보내 Access/Refresh Token을 발급받습니다.
 
+서버는 일회용 `state`를 짧은 DB 트랜잭션에서 선점한 뒤 Kakao API를 호출합니다. 외부 호출 동안 DB 행 잠금을 유지하지 않습니다. 제공자 오류가 발생하면 같은 `state`를 재사용하지 않고 로그인 절차를 새로 시작합니다.
+
 Access Token과 Refresh Token은 앱 callback URI에 포함하지 않습니다.
 
 ## Token Policy
