@@ -34,7 +34,8 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/api/v1/auth/oauth/**", "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
-                        .requestMatchers("/api/v1/platform-connections/slack/callback").permitAll()
+                        .requestMatchers("/api/v1/platform-connections/slack/callback",
+                                "/api/v1/platform-connections/discord/callback").permitAll()
                         .requestMatchers("/api/v1/webhooks/slack/events").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         .anyRequest().authenticated())

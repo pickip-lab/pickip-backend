@@ -53,6 +53,16 @@ pickip:
       reactions-get-uri: https://slack.com/api/reactions.get
       conversation-info-uri: https://slack.com/api/conversations.info
       user-info-uri: https://slack.com/api/users.info
+    discord:
+      client-id: ${DISCORD_CLIENT_ID}
+      client-secret: ${DISCORD_CLIENT_SECRET}
+      bot-token: ${DISCORD_BOT_TOKEN}
+      redirect-uri: ${DISCORD_REDIRECT_URI}
+      authorization-uri: https://discord.com/oauth2/authorize
+      token-uri: https://discord.com/api/v10/oauth2/token
+      current-user-uri: https://discord.com/api/v10/users/@me
+      current-member-uri: https://discord.com/api/v10/users/@me/guilds/{guildId}/member
+      bot-guild-uri: https://discord.com/api/v10/guilds/{guildId}
   capture:
     enabled: true
     poll-interval: 5s
