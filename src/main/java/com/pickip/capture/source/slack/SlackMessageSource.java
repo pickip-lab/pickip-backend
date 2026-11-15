@@ -9,6 +9,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriComponentsBuilder;
 import tools.jackson.databind.JsonNode;
 import java.net.URI;
@@ -41,6 +42,7 @@ public class SlackMessageSource implements MessageSource {
 
     @Override
     public MessageSnapshot fetch(String token, String channelId, String messageTs) {
+        if (channelId.startsWith("D")) throw new CaptureSourceException("UNSUPPORTED_CONVERSATION", false);
         JsonNode response = request(properties.reactionsGetUri(), token,
                 "channel", channelId, "timestamp", messageTs);
         requireOk(response);
@@ -62,9 +64,19 @@ public class SlackMessageSource implements MessageSource {
         try {
             JsonNode result = request(properties.conversationInfoUri(), token, "channel", channelId);
             requireOk(result);
-            return value(result.get("channel"), "name");
+            JsonNode channel = result.get("channel");
+            if (channel != null && (channel.path("is_im").asBoolean(false)
+                    || channel.path("is_mpim").asBoolean(false))) {
+                throw new CaptureSourceException("UNSUPPORTED_CONVERSATION", false);
+            }
+            // A G-prefixed ID may be a private channel or a group DM.
+            if (channelId.startsWith("G") && (channel == null || !channel.path("is_group").asBoolean(false))) {
+                throw new CaptureSourceException("UNVERIFIED_CONVERSATION_TYPE", true);
+            }
+            return value(channel, "name");
         } catch (CaptureSourceException exception) {
-            if (exception.isConnectionFailure()) throw exception;
+            if (exception.isConnectionFailure() || channelId.startsWith("G")
+                    || "UNSUPPORTED_CONVERSATION".equals(exception.getErrorCode())) throw exception;
             return null;
         }
     }
@@ -93,8 +105,24 @@ public class SlackMessageSource implements MessageSource {
                     .retrieve().body(JsonNode.class);
             if (response == null) throw new CaptureSourceException("EMPTY_SLACK_RESPONSE", true);
             return response;
+        } catch (RestClientResponseException exception) {
+            if (exception.getStatusCode().value() == 429) {
+                throw new CaptureSourceException("ratelimited", true, false, retryAfter(exception));
+            }
+            throw new CaptureSourceException("SLACK_TRANSPORT_ERROR", true);
         } catch (RestClientException exception) {
             throw new CaptureSourceException("SLACK_TRANSPORT_ERROR", true);
+        }
+    }
+
+    private Duration retryAfter(RestClientResponseException exception) {
+        String value = exception.getResponseHeaders() == null
+                ? null : exception.getResponseHeaders().getFirst("Retry-After");
+        if (value == null) return Duration.ZERO;
+        try {
+            return Duration.ofSeconds(Math.min(3600, Math.max(0, Long.parseLong(value.trim()))));
+        } catch (NumberFormatException ignored) {
+            return Duration.ZERO;
         }
     }
 

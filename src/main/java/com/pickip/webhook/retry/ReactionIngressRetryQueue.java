@@ -52,6 +52,7 @@ public final class ReactionIngressRetryQueue<T> implements AutoCloseable {
             return worker;
         });
         executor.setRemoveOnCancelPolicy(true);
+        executor.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
     }
 
     public synchronized void submit(T event) {
@@ -112,12 +113,22 @@ public final class ReactionIngressRetryQueue<T> implements AutoCloseable {
     public long droppedCount() { return dropped.get(); }
 
     @Override
-    public synchronized void close() {
-        if (closed) return;
-        closed = true;
-        executor.shutdownNow();
-        if (!pending.isEmpty()) {
-            log.warn("{} 수신 대기열 종료 시 미처리 이벤트가 남았습니다. count={}", platform, pending.size());
+    public void close() {
+        synchronized (this) {
+            if (closed) return;
+            closed = true;
+            executor.shutdown();
+        }
+        try {
+            if (!executor.awaitTermination(2, TimeUnit.SECONDS)) executor.shutdownNow();
+        } catch (InterruptedException exception) {
+            executor.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+        int remaining = pending.size();
+        if (remaining > 0) {
+            dropped.addAndGet(remaining);
+            log.error("{} 수신 대기열 종료 시 미처리 이벤트가 유실되었습니다. count={}", platform, remaining);
         }
     }
 }

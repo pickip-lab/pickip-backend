@@ -113,6 +113,7 @@ Docker Desktop이 실행된 상태에서 테스트합니다.
 - [플랫폼 공통 Reaction 이벤트](docs/reaction-events/README.md)
 - [메시지 수집](docs/message-capture/README.md)
 - [수집 메시지 관리 API](docs/message-inbox/README.md)
+- [이벤트 보관 및 정리 정책](docs/reaction-events/README.md#이벤트-수신함)
 - [Architecture Decision Records](docs/adr/README.md)
 
 ## Database Conventions

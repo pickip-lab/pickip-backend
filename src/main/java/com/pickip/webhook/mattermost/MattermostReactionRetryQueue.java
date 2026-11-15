@@ -6,8 +6,10 @@ import com.pickip.reaction.service.ReactionEventService;
 import com.pickip.webhook.retry.ReactionIngressRetryQueue;
 import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Component;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 @Component
+@ConditionalOnProperty(prefix = "pickip.platform.mattermost", name = "enabled", havingValue = "true")
 public class MattermostReactionRetryQueue {
     private final ReactionIngressRetryQueue<ReactionEvent> queue;
 

@@ -18,6 +18,8 @@ public class PlatformConnectionAttempt {
     private Instant expiresAt;
     @Column(name = "consumed_at")
     private Instant consumedAt;
+    @Column(name = "claimed_at")
+    private Instant claimedAt;
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -33,7 +35,12 @@ public class PlatformConnectionAttempt {
     }
 
     public boolean canConsumeAt(Instant now) {
-        return consumedAt == null && now.isBefore(expiresAt);
+        return claimedAt == null && consumedAt == null && now.isBefore(expiresAt);
+    }
+
+    public void claim(Instant now) { this.claimedAt = now; }
+    public boolean canFinalizeAt(Instant now) {
+        return claimedAt != null && consumedAt == null && now.isBefore(expiresAt);
     }
 
     public void consume(Instant now) { this.consumedAt = now; }

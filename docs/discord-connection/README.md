@@ -13,6 +13,7 @@ PICKIP 계정에 Discord 서버(Guild)와 Discord 사용자 계정을 연결합�
 
 | 환경변수 | 설명 |
 |---|---|
+| `DISCORD_ENABLED` | Discord 연결 기능 활성화. 기본값 `false`; 활성화하면 아래 앱 자격 증명이 필수입니다. |
 | `DISCORD_CLIENT_ID` | Discord Application ID |
 | `DISCORD_CLIENT_SECRET` | OAuth Client Secret |
 | `DISCORD_BOT_TOKEN` | 애플리케이션의 봇 토큰 |
@@ -38,16 +39,16 @@ PICKIP 계정에 Discord 서버(Guild)와 Discord 사용자 계정을 연결합�
 ## Reaction 수집
 
 1. Discord 서버 연결 후 해당 연결의 Reaction Rule을 등록합니다. Unicode 이모지는 실제 문자(예: `✅`), 커스텀 이모지는 `custom:<이모지 ID>` 형식으로 지정합니다. [Rule API 예시](../../http/reaction-rules.http)를 참고합니다.
-2. 서버 실행 환경에서 `DISCORD_GATEWAY_ENABLED=true`를 설정합니다. Gateway는 `GUILD_MESSAGE_REACTIONS` 이벤트를 구독합니다. DM Reaction은 처리하지 않습니다.
+2. 서버 실행 환경에서 `DISCORD_ENABLED=true`와 `DISCORD_GATEWAY_ENABLED=true`를 설정합니다. Gateway는 `GUILD_MESSAGE_REACTIONS` 이벤트를 구독합니다. DM Reaction은 처리하지 않습니다.
 3. 연결한 Discord 사용자가 서버 메시지에 등록된 이모지를 누르면 PICKIP이 해당 메시지를 조회하고 저장합니다. 메시지 조회에는 봇의 `VIEW_CHANNEL`, `READ_MESSAGE_HISTORY` 권한이 필요합니다.
 
 메시지 본문이 없는 첨부파일 전용 메시지와 본문 접근 권한이 없어 내용이 비어 있는 메시지는 현재 수집하지 않습니다. Reaction 제거는 저장된 메시지를 삭제하지 않습니다.
 
 ## Gateway 운영 상태와 재시도
 
-`GET /actuator/health`는 Gateway가 활성화된 경우 연결이 끊어졌거나 재시도 대기열이 가득 차면 `DOWN`을 반환합니다. Gateway를 비활성화한 환경은 Discord 상태 때문에 비정상이 되지 않습니다. 인증된 요청의 헬스 세부 정보에서 `discordGateway`의 연결 상태, 재시도 대기 건수·용량, 복구 건수, 버린 건수를 볼 수 있습니다. 세부 정보 조회 경로인 `/actuator/health/discordGateway`에는 인증이 필요합니다.
+`GET /actuator/health`는 Gateway가 활성화된 경우 연결이 끊어졌거나 재시도 대기열이 가득 찼거나 이벤트가 한 번이라도 버려졌으면 `DOWN`을 반환합니다. Gateway를 비활성화한 환경은 Discord 상태 때문에 비정상이 되지 않습니다. 인증된 요청의 헬스 세부 정보에서 `discordGateway`의 연결 상태, 재시도 대기 건수·용량, 복구 건수, 버린 건수를 볼 수 있습니다. 세부 정보 조회 경로인 `/actuator/health/discordGateway`에는 인증이 필요합니다.
 
-Gateway 수신 스레드는 이벤트 정보를 메모리 대기열로 넘기고 별도 작업자가 DB에 저장합니다. 실패한 이벤트는 원래 이벤트 ID로 재시도합니다. 대기열은 메모리에만 있고 한도를 넘은 이벤트는 오류 로그와 버린 건수에 기록됩니다. 프로세스가 중단되면 대기 중인 이벤트와 중단 중 발생한 이벤트의 복구를 보장하지 않습니다. 운영 전 실제 Discord 앱에서 권한, 이벤트 전달, 재연결 동작을 검증해야 합니다.
+Gateway 수신 스레드는 이벤트 정보를 메모리 대기열로 넘기고 별도 작업자가 DB에 저장합니다. 실패한 이벤트는 원래 이벤트 ID로 재시도합니다. 정상 종료 시 진행 중인 저장을 최대 2초 기다립니다. 대기열은 메모리에만 있고 한도를 넘은 이벤트는 오류 로그와 버린 건수에 기록됩니다. 프로세스가 중단되면 대기 중인 이벤트와 중단 중 발생한 이벤트의 복구를 보장하지 않습니다. `retryDropped`가 증가하면 헬스 상태는 재시작 전까지 `DOWN`으로 유지됩니다. 운영 전 실제 Discord 앱에서 권한, 이벤트 전달, 재연결 동작을 검증해야 합니다.
 
 현재 중복 판단에 사용하는 Gateway 세션 키는 프로세스마다 다릅니다. 여러 서버 인스턴스를 실행한다면 `DISCORD_GATEWAY_ENABLED=true`는 한 인스턴스에만 설정해야 합니다. 여러 Gateway 수신 인스턴스를 동시에 운영하려면 인스턴스 간 중복 제거와 수신 소유권 조정이 먼저 필요합니다.
 

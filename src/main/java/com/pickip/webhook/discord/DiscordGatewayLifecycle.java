@@ -9,8 +9,10 @@ import net.dv8tion.jda.api.requests.GatewayIntent;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 @Component
+@ConditionalOnProperty(prefix = "pickip.platform.discord", name = "enabled", havingValue = "true")
 public class DiscordGatewayLifecycle {
     private final DiscordCaptureProperties capture;
     private final DiscordProperties discord;

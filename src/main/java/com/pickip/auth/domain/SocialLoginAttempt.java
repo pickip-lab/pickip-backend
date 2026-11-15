@@ -44,6 +44,9 @@ public class SocialLoginAttempt {
     @Column(name = "completed_at")
     private Instant completedAt;
 
+    @Column(name = "claimed_at")
+    private Instant claimedAt;
+
     @Column(name = "consumed_at")
     private Instant consumedAt;
 
@@ -64,7 +67,13 @@ public class SocialLoginAttempt {
     }
 
     public boolean canCompleteAt(Instant now) {
-        return completedAt == null && expiresAt.isAfter(now);
+        return claimedAt == null && completedAt == null && expiresAt.isAfter(now);
+    }
+
+    public void claim(Instant now) { this.claimedAt = now; }
+
+    public boolean canFinalizeAt(Instant now) {
+        return claimedAt != null && completedAt == null && expiresAt.isAfter(now);
     }
 
     public void complete(Long userId, String exchangeCodeHash, Instant exchangeExpiresAt, Instant now) {

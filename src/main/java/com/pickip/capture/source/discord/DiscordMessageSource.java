@@ -7,6 +7,7 @@ import com.pickip.platform.config.DiscordCaptureProperties;
 import com.pickip.platform.domain.PlatformProvider;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
@@ -17,6 +18,7 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 
 @Component
+@ConditionalOnProperty(prefix = "pickip.platform.discord", name = "enabled", havingValue = "true")
 public class DiscordMessageSource implements MessageSource {
     private final DiscordCaptureProperties properties;
     private final RestClient client;

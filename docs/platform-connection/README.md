@@ -25,6 +25,8 @@ Slack 앱의 OAuth & Permissions에서 서버 callback 주소를 Redirect URL로
 5. `team.id`의 Workspace 설치에는 암호화한 bot token을 한 번 저장하고, `authed_user.id`는 PICKIP 사용자별 연결에 저장합니다.
 6. 앱 callback URI로 `provider`와 `connectionId`만 전달합니다. 앱은 목록 API로 상태를 조회합니다.
 
+서버는 일회용 `state`를 짧은 DB 트랜잭션에서 선점하고 Slack API를 호출합니다. 제공자 오류가 발생하면 같은 `state`를 재사용하지 않고 연결 절차를 새로 시작합니다. 첫 Workspace 연결이 동시에 들어와도 Workspace ID를 기준으로 설치 생성 작업을 직렬화합니다.
+
 동일 PICKIP 사용자가 동일 Workspace를 다시 설치하면 기존 연결 정보를 갱신합니다. 같은 Workspace를 서로 다른 PICKIP 사용자가 연결할 수도 있습니다. 한 Slack 사용자 ID는 같은 Workspace에서 동시에 하나의 PICKIP 계정에만 연결됩니다. 사용자 연결 해제는 그 사용자의 수집만 중단하며, 마지막 연결이 해제되면 로컬 bot token을 지웁니다. Slack 앱 전체 설치나 Workspace의 다른 사용자 연결은 해제하지 않습니다.
 
 ## API

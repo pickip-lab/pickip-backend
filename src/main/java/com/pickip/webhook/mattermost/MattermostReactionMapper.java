@@ -5,6 +5,9 @@ import com.pickip.platform.domain.PlatformProvider;
 import com.pickip.reaction.domain.ReactionEvent;
 import com.pickip.reaction.emoji.mattermost.MattermostReactionEmojiNormalizer;
 import org.springframework.stereotype.Component;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -12,9 +15,13 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Component
+@ConditionalOnProperty(prefix = "pickip.platform.mattermost", name = "enabled", havingValue = "true")
 public class MattermostReactionMapper {
+    private static final Logger log = LoggerFactory.getLogger(MattermostReactionMapper.class);
+    private final AtomicLong invalidEvents = new AtomicLong();
     private final ObjectMapper mapper;
     private final MattermostReactionEmojiNormalizer emojis;
     private final String workspaceId;
@@ -43,14 +50,24 @@ public class MattermostReactionMapper {
             String rawEmoji = text(reaction, "emoji_name");
             long created = reaction.path("create_at").asLong(0);
             if (!id(actor) || !id(post) || !id(channel) || created <= 0
-                    || (broadcastChannel != null && !broadcastChannel.equals(channel))) return Optional.empty();
+                    || (broadcastChannel != null && !broadcastChannel.equals(channel))) return invalid();
             String emoji = emojis.normalize(rawEmoji);
             String key = workspaceId + '\n' + actor + '\n' + post + '\n' + emoji + '\n' + created;
             return Optional.of(new ReactionEvent(PlatformProvider.MATTERMOST,
                     "reaction:" + sha256(key), workspaceId, actor, emoji, channel, post, true));
         } catch (RuntimeException exception) {
+            invalidEvents.incrementAndGet();
+            log.warn("Mattermost Reaction 이벤트 해석 실패: {}", exception.getClass().getSimpleName());
             return Optional.empty();
         }
+    }
+
+    public long invalidEventCount() { return invalidEvents.get(); }
+
+    private Optional<ReactionEvent> invalid() {
+        invalidEvents.incrementAndGet();
+        log.warn("Mattermost Reaction 이벤트 필수 값이 올바르지 않습니다.");
+        return Optional.empty();
     }
 
     private static String text(JsonNode node, String name) {

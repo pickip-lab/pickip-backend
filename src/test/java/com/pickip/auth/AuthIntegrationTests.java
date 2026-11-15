@@ -4,6 +4,8 @@ import com.jayway.jsonpath.JsonPath;
 import com.pickip.TestcontainersConfiguration;
 import com.pickip.auth.oauth.SocialProfile;
 import com.pickip.auth.oauth.kakao.KakaoOAuthClient;
+import com.pickip.auth.service.AuthService;
+import com.pickip.auth.domain.SocialProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,15 +18,21 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -44,6 +52,9 @@ class AuthIntegrationTests {
 
     @Autowired
     JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    AuthService authService;
 
     @MockitoSpyBean
     KakaoOAuthClient kakaoOAuthClient;
@@ -148,6 +159,48 @@ class AuthIntegrationTests {
                         .param("codeChallenge", pkceChallenge(CODE_VERIFIER)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_APP_REDIRECT_URI"));
+    }
+
+    @Test
+    void providerCallRunsWithoutDatabaseTransaction() throws Exception {
+        AtomicBoolean duringTransaction = new AtomicBoolean(true);
+        doAnswer(invocation -> {
+            duringTransaction.set(TransactionSynchronizationManager.isActualTransactionActive());
+            return new SocialProfile("profile-1", null, "User", null);
+        }).when(kakaoOAuthClient).fetchProfile("no-lock-code");
+        String state = queryParameter(authService.beginSocialLogin(SocialProvider.KAKAO,
+                APP_REDIRECT_URI, pkceChallenge(CODE_VERIFIER)).toString(), "state");
+
+        authService.completeSocialLogin(SocialProvider.KAKAO, "no-lock-code", state);
+
+        assertThat(duringTransaction).isFalse();
+    }
+
+    @Test
+    void simultaneousFirstLoginsShareOneSocialAccount() throws Exception {
+        SocialProfile profile = new SocialProfile("same-kakao-id", null, "User", null);
+        doReturn(profile).when(kakaoOAuthClient).fetchProfile("first-code");
+        doReturn(profile).when(kakaoOAuthClient).fetchProfile("second-code");
+        String firstState = queryParameter(authService.beginSocialLogin(SocialProvider.KAKAO,
+                APP_REDIRECT_URI, pkceChallenge(CODE_VERIFIER)).toString(), "state");
+        String secondState = queryParameter(authService.beginSocialLogin(SocialProvider.KAKAO,
+                APP_REDIRECT_URI, pkceChallenge(CODE_VERIFIER)).toString(), "state");
+        CountDownLatch start = new CountDownLatch(1);
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var first = workers.submit(() -> {
+                start.await();
+                return authService.completeSocialLogin(SocialProvider.KAKAO, "first-code", firstState);
+            });
+            var second = workers.submit(() -> {
+                start.await();
+                return authService.completeSocialLogin(SocialProvider.KAKAO, "second-code", secondState);
+            });
+            start.countDown();
+            first.get(10, TimeUnit.SECONDS);
+            second.get(10, TimeUnit.SECONDS);
+        }
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM users", Integer.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM social_accounts", Integer.class)).isEqualTo(1);
     }
 
     @Test

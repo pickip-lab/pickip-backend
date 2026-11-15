@@ -8,6 +8,7 @@ import com.pickip.platform.oauth.PlatformOAuthClient;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -24,6 +25,7 @@ import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 
 @Component
+@ConditionalOnProperty(prefix = "pickip.platform.discord", name = "enabled", havingValue = "true")
 public class DiscordOAuthClient implements PlatformOAuthClient {
     private static final String SCOPES = "bot identify guilds.members.read";
     private static final String BOT_PERMISSIONS = "66560"; // VIEW_CHANNEL | READ_MESSAGE_HISTORY

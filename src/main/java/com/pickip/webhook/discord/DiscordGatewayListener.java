@@ -7,11 +7,13 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
 @Component
+@ConditionalOnProperty(prefix = "pickip.platform.discord", name = "enabled", havingValue = "true")
 public class DiscordGatewayListener extends ListenerAdapter {
     private static final Logger log = LoggerFactory.getLogger(DiscordGatewayListener.class);
     private final DiscordGatewayRetryQueue retries;

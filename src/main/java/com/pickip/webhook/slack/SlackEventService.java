@@ -43,6 +43,7 @@ public class SlackEventService {
             return "";
         }
         SlackReactionEvent event = parseReaction(payload, eventNode);
+        if (event.isDirectMessage()) return "";
         reactions.accept(event.toDomain());
         return "";
     }
@@ -59,12 +60,13 @@ public class SlackEventService {
             throw invalidEvent();
         }
         String itemType = text(item, "type");
+        String channelType = text(item, "channel_type");
         String channel = text(item, "channel");
         String messageTs = text(item, "ts");
         if (channel != null && channel.length() > 255 || messageTs != null && messageTs.length() > 32) {
             throw invalidEvent();
         }
-        return new SlackReactionEvent(eventId, workspace, actor, reaction, itemType, channel, messageTs);
+        return new SlackReactionEvent(eventId, workspace, actor, reaction, itemType, channelType, channel, messageTs);
     }
 
     private String text(JsonNode node, String field) {
