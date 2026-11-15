@@ -50,4 +50,39 @@ class PlatformMigrationIntegrationTests {
                 WHERE c.external_workspace_id = i.external_workspace_id
                 """, Integer.class)).isEqualTo(2);
     }
+
+    @Test
+    void v10PreservesSlackEventsAndScopesDeduplicationByProvider() {
+        String schema = "reaction_migration_test";
+        Flyway.configure().dataSource(dataSource).schemas(schema)
+                .locations("classpath:db/migration")
+                .target(MigrationVersion.fromVersion("9"))
+                .load().migrate();
+
+        Long oldId = jdbc.queryForObject("""
+                INSERT INTO reaction_migration_test.slack_reaction_events
+                    (slack_event_id, workspace_id, actor_user_id, reaction, channel_id,
+                     message_ts, connection_id, category, status, received_at)
+                VALUES ('same-id', 'W1', 'U1', 'bulb', 'C1', '1234567890.123456',
+                        42, 'IDEA', 'WAITING_CONNECTION', CURRENT_TIMESTAMP)
+                RETURNING id
+                """, Long.class);
+
+        Flyway.configure().dataSource(dataSource).schemas(schema)
+                .locations("classpath:db/migration")
+                .load().migrate();
+
+        assertThat(jdbc.queryForObject("""
+                SELECT provider || ':' || external_event_id || ':' || status
+                FROM reaction_migration_test.reaction_events WHERE id = ?
+                """, String.class, oldId)).isEqualTo("SLACK:same-id:WAITING_CONNECTION");
+        jdbc.update("""
+                INSERT INTO reaction_migration_test.reaction_events
+                    (provider, external_event_id, workspace_id, actor_user_id, reaction, status, received_at)
+                VALUES ('DISCORD', 'same-id', 'W1', 'U1', 'bulb', 'IGNORED', CURRENT_TIMESTAMP)
+                """);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM reaction_migration_test.reaction_events WHERE external_event_id = 'same-id'
+                """, Integer.class)).isEqualTo(2);
+    }
 }

@@ -28,14 +28,14 @@ public class CapturedMessageRepository {
                 RETURNING id
                 """, rs -> rs.next() ? rs.getLong(1) : null,
                 userId, event.connectionId(), provider.name(), event.workspaceId(), workspaceName, event.channelId(),
-                snapshot.channelName(), event.messageTs(), snapshot.text(), snapshot.authorId(),
+                snapshot.channelName(), event.messageId(), snapshot.text(), snapshot.authorId(),
                 snapshot.authorName(), snapshot.permalink(), atUtc(snapshot.createdAt()), atUtc(now));
         if (id != null) return id;
         return jdbc.queryForObject("""
                 SELECT id FROM captured_messages
                 WHERE user_id = ? AND provider = ? AND workspace_id = ?
                   AND channel_id = ? AND message_ts = ?
-                """, Long.class, userId, provider.name(), event.workspaceId(), event.channelId(), event.messageTs());
+                """, Long.class, userId, provider.name(), event.workspaceId(), event.channelId(), event.messageId());
     }
 
     public void addCategory(Long messageId, PendingCapture event, Instant now) {

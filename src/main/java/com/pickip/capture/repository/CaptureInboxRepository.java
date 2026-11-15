@@ -1,6 +1,7 @@
 package com.pickip.capture.repository;
 
 import com.pickip.capture.domain.PendingCapture;
+import com.pickip.platform.domain.PlatformProvider;
 import com.pickip.reaction.domain.ReactionCategory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.ResultSetExtractor;
@@ -28,22 +29,23 @@ public class CaptureInboxRepository {
         OffsetDateTime current = atUtc(now);
         return jdbc.query("""
                 WITH candidate AS (
-                    SELECT id FROM slack_reaction_events
+                    SELECT id FROM reaction_events
                     WHERE (status = 'PENDING' AND next_attempt_at <= ?)
                        OR (status = 'PROCESSING' AND lease_until <= ? AND attempts < 10)
                     ORDER BY id
                     FOR UPDATE SKIP LOCKED
                     LIMIT 1
                 )
-                UPDATE slack_reaction_events event
+                UPDATE reaction_events event
                 SET status = 'PROCESSING', attempts = attempts + 1,
                     lease_until = ?, last_error = NULL
                 FROM candidate WHERE event.id = candidate.id
-                RETURNING event.id, event.connection_id, event.workspace_id,
+                RETURNING event.id, event.provider, event.connection_id, event.workspace_id,
                           event.channel_id, event.message_ts, event.reaction,
                           event.category, event.attempts
                 """, rs -> rs.next() ? Optional.of(new PendingCapture(
-                rs.getLong("id"), rs.getLong("connection_id"), rs.getString("workspace_id"),
+                rs.getLong("id"), PlatformProvider.valueOf(rs.getString("provider")),
+                rs.getLong("connection_id"), rs.getString("workspace_id"),
                 rs.getString("channel_id"), rs.getString("message_ts"), rs.getString("reaction"),
                 ReactionCategory.valueOf(rs.getString("category")), rs.getInt("attempts"))) : Optional.empty(),
                 current, current, atUtc(now.plusSeconds(60)));
@@ -51,7 +53,7 @@ public class CaptureInboxRepository {
 
     public void failExhaustedLeases(Instant now) {
         jdbc.update("""
-                UPDATE slack_reaction_events
+                UPDATE reaction_events
                 SET status = 'FAILED', lease_until = NULL, last_error = 'LEASE_EXHAUSTED'
                 WHERE status = 'PROCESSING' AND lease_until <= ? AND attempts >= 10
                 """, atUtc(now));
@@ -59,7 +61,7 @@ public class CaptureInboxRepository {
 
     public boolean owns(PendingCapture event) {
         return Boolean.TRUE.equals(jdbc.query("""
-                SELECT 1 FROM slack_reaction_events
+                SELECT 1 FROM reaction_events
                 WHERE id = ? AND status = 'PROCESSING' AND attempts = ?
                 FOR UPDATE
                 """, (ResultSetExtractor<Boolean>) rs -> rs.next(), event.eventId(), event.attempts()));
@@ -67,7 +69,7 @@ public class CaptureInboxRepository {
 
     public void captured(PendingCapture event, Long messageId) {
         jdbc.update("""
-                UPDATE slack_reaction_events
+                UPDATE reaction_events
                 SET status = 'CAPTURED', captured_message_id = ?, lease_until = NULL,
                     last_error = NULL
                 WHERE id = ? AND status = 'PROCESSING' AND attempts = ?
@@ -76,7 +78,7 @@ public class CaptureInboxRepository {
 
     public void ignored(PendingCapture event) {
         jdbc.update("""
-                UPDATE slack_reaction_events
+                UPDATE reaction_events
                 SET status = 'IGNORED', lease_until = NULL
                 WHERE id = ? AND status = 'PROCESSING' AND attempts = ?
                 """, event.eventId(), event.attempts());
@@ -84,7 +86,7 @@ public class CaptureInboxRepository {
 
     public void park(PendingCapture event, String errorCode) {
         jdbc.update("""
-                UPDATE slack_reaction_events
+                UPDATE reaction_events
                 SET status = 'WAITING_CONNECTION', lease_until = NULL, last_error = ?
                 WHERE id = ? AND status = 'PROCESSING' AND attempts = ?
                 """, errorCode, event.eventId(), event.attempts());
@@ -92,7 +94,7 @@ public class CaptureInboxRepository {
 
     public void retryNow(PendingCapture event, Instant now) {
         jdbc.update("""
-                UPDATE slack_reaction_events
+                UPDATE reaction_events
                 SET status = 'PENDING', attempts = 0, next_attempt_at = ?,
                     lease_until = NULL, last_error = NULL
                 WHERE id = ? AND status = 'PROCESSING' AND attempts = ?
@@ -102,7 +104,7 @@ public class CaptureInboxRepository {
     public void parkConnections(List<Long> connectionIds, String errorCode) {
         if (connectionIds.isEmpty()) return;
         namedJdbc.update("""
-                UPDATE slack_reaction_events
+                UPDATE reaction_events
                 SET status = 'WAITING_CONNECTION', lease_until = NULL, last_error = :errorCode
                 WHERE connection_id IN (:ids) AND status IN ('PENDING', 'PROCESSING')
                 """, new MapSqlParameterSource("ids", connectionIds).addValue("errorCode", errorCode));
@@ -111,7 +113,7 @@ public class CaptureInboxRepository {
     public void resume(List<Long> connectionIds, Instant now) {
         if (connectionIds.isEmpty()) return;
         namedJdbc.update("""
-                UPDATE slack_reaction_events
+                UPDATE reaction_events
                 SET status = 'PENDING', attempts = 0, next_attempt_at = :now,
                     lease_until = NULL, last_error = NULL
                 WHERE connection_id IN (:ids) AND status = 'WAITING_CONNECTION'
@@ -120,7 +122,7 @@ public class CaptureInboxRepository {
 
     public void discard(Long connectionId) {
         jdbc.update("""
-                UPDATE slack_reaction_events
+                UPDATE reaction_events
                 SET status = 'IGNORED', lease_until = NULL
                 WHERE connection_id = ? AND status IN ('PENDING', 'PROCESSING', 'WAITING_CONNECTION')
                 """, connectionId);
@@ -130,7 +132,7 @@ public class CaptureInboxRepository {
         boolean retry = retryable && event.attempts() < 10;
         long delaySeconds = Math.min(3600, 5L << Math.min(event.attempts() - 1, 10));
         jdbc.update("""
-                UPDATE slack_reaction_events
+                UPDATE reaction_events
                 SET status = ?, next_attempt_at = ?, lease_until = NULL, last_error = ?
                 WHERE id = ? AND status = 'PROCESSING' AND attempts = ?
                 """, retry ? "PENDING" : "FAILED", atUtc(now.plusSeconds(delaySeconds)),

@@ -5,5 +5,5 @@ import com.pickip.platform.domain.PlatformProvider;
 
 public interface MessageSource {
     PlatformProvider provider();
-    MessageSnapshot fetch(String token, String channelId, String messageTs);
+    MessageSnapshot fetch(String token, String channelId, String messageId);
 }
