@@ -31,7 +31,7 @@ public class CaptureFailureService {
     public void record(PendingCapture event, Long installationId, String attemptedCredential,
                        CaptureSourceException failure, Instant now) {
         if (!failure.isConnectionFailure() || installationId == null) {
-            inbox.failed(event, failure.getErrorCode(), failure.isRetryable(), now);
+            inbox.failed(event, failure.getErrorCode(), failure.isRetryable(), now, failure.getRetryAfter());
             return;
         }
         PlatformInstallation installation = installations.findByIdForUpdate(installationId).orElse(null);
