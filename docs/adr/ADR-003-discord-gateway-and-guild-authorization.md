@@ -19,7 +19,7 @@ PICKIP의 Slack 어댑터는 서명된 HTTP `reaction_added` Webhook을 수신�
 - Discord 승인에는 `bot identify guilds.members.read`를 요청하고, Bot 설정의 **Require OAuth2 Code Grant**를 사용한다. 토큰 교환 응답의 Guild를 연결 대상으로 삼는다.
 - Discord의 `iss`와 PICKIP의 일회용 `state`를 확인한다. 사용자 토큰으로 `/users/@me`와 선택한 Guild의 멤버 정보를 확인하고, 봇 토큰으로 Guild 접근을 확인한 뒤 연결을 저장한다.
 - 사용자 Access Token과 Refresh Token은 저장하지 않는다. `PlatformInstallation`에는 봇 토큰을 암호화해 저장하고 `PlatformConnection`에는 사용자별 Discord ID를 둔다. 현재 모델에서는 동일한 애플리케이션 봇 토큰이 연결된 Guild 설치마다 암호화되어 저장된다.
-- Reaction 수신은 후속 PR에서 별도의 Gateway 클라이언트로 구현한다. Gateway Dispatch를 공통 `ReactionEvent`로 변환해 기존 수집 흐름에 전달한다. 이 연결 PR만으로 Discord 메시지가 자동 수집된다고 표시하지 않는다.
+- Reaction 수신은 Gateway 클라이언트로 구현한다. Gateway Dispatch를 공통 `ReactionEvent`로 변환해 기존 수집 흐름에 전달한다. 메시지 본문 조회에는 봇 권한과 Message Content Intent가 필요하다.
 
 ## Alternatives
 
@@ -32,6 +32,7 @@ PICKIP의 Slack 어댑터는 서명된 HTTP `reaction_added` Webhook을 수신�
 - Discord 연결은 Slack과 같은 설치·사용자 연결·규칙 모델을 재사용할 수 있다.
 - Guild마다 동일 봇 토큰을 암호화해 저장하므로 토큰 재발급 시 해당 Guild들의 재연결 또는 자격 증명 갱신이 필요하다. 설치 수가 커지면 앱 단위 자격 증명 분리를 재검토한다.
 - Gateway는 장기 WebSocket 연결, heartbeat, 재연결과 resume, 이벤트 순서 및 중복 처리가 필요하다. 이 운영 방식은 Slack HTTP Webhook과 별도로 설계한다.
+- 현재 Gateway 연결은 앱 프로세스 단위로 작동하며 DB에 저장하기 전의 이벤트에 대한 영속 재시도는 제공하지 않는다. 운영 검증에서 이 손실 가능성을 확인하고 필요하면 내구성 있는 수신 계층을 추가한다.
 - 실제 Discord 앱의 OAuth 응답 및 봇 설치·멤버 검증은 아직 확인하지 못했으므로 상태를 Proposed로 둔다.
 
 ## Sources

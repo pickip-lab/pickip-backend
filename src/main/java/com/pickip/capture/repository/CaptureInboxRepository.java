@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
@@ -129,13 +130,19 @@ public class CaptureInboxRepository {
     }
 
     public void failed(PendingCapture event, String errorCode, boolean retryable, Instant now) {
+        failed(event, errorCode, retryable, now, Duration.ZERO);
+    }
+
+    public void failed(PendingCapture event, String errorCode, boolean retryable, Instant now, Duration retryAfter) {
         boolean retry = retryable && event.attempts() < 10;
         long delaySeconds = Math.min(3600, 5L << Math.min(event.attempts() - 1, 10));
+        Duration delay = Duration.ofSeconds(delaySeconds);
+        if (retryAfter != null && retryAfter.compareTo(delay) > 0) delay = retryAfter;
         jdbc.update("""
                 UPDATE reaction_events
                 SET status = ?, next_attempt_at = ?, lease_until = NULL, last_error = ?
                 WHERE id = ? AND status = 'PROCESSING' AND attempts = ?
-                """, retry ? "PENDING" : "FAILED", atUtc(now.plusSeconds(delaySeconds)),
+                """, retry ? "PENDING" : "FAILED", atUtc(now.plus(delay)),
                 errorCode.substring(0, Math.min(100, errorCode.length())), event.eventId(), event.attempts());
     }
 

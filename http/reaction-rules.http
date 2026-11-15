@@ -14,6 +14,20 @@ Content-Type: application/json
 
 {"emoji":"white_check_mark","category":"DECISION"}
 
+### 등록: Discord Unicode 이모지
+POST {{baseUrl}}/api/v1/platform-connections/{{connectionId}}/reaction-rules
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"emoji":"✅","category":"DECISION"}
+
+### 등록: Discord 커스텀 이모지 ID
+POST {{baseUrl}}/api/v1/platform-connections/{{connectionId}}/reaction-rules
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"emoji":"custom:12345678901234567890","category":"IDEA"}
+
 ### 전체 변경
 PUT {{baseUrl}}/api/v1/platform-connections/{{connectionId}}/reaction-rules/{{ruleId}}
 Authorization: Bearer {{accessToken}}

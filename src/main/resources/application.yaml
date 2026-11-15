@@ -63,6 +63,10 @@ pickip:
       current-user-uri: https://discord.com/api/v10/users/@me
       current-member-uri: https://discord.com/api/v10/users/@me/guilds/{guildId}/member
       bot-guild-uri: https://discord.com/api/v10/guilds/{guildId}
+      capture:
+        gateway-enabled: ${DISCORD_GATEWAY_ENABLED:false}
+        message-uri: https://discord.com/api/v10/channels/{channelId}/messages/{messageId}
+        channel-uri: https://discord.com/api/v10/channels/{channelId}
   capture:
     enabled: true
     poll-interval: 5s

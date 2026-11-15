@@ -1,6 +1,6 @@
 # 플랫폼 공통 Reaction 이벤트
 
-플랫폼의 Webhook 어댑터는 요청을 인증하고 플랫폼별 형식을 `ReactionEvent`로 변환합니다. 공통 서비스는 플랫폼·Workspace·Reaction 사용자에 해당하는 연결과 규칙을 찾고, 수집 작업이 처리할 카테고리를 이벤트 수신 시점에 기록합니다. 현재 실제 Webhook 어댑터와 메시지 조회 구현체는 Slack만 제공됩니다.
+Slack Webhook과 Discord Gateway 어댑터는 플랫폼별 이벤트를 `ReactionEvent`로 변환합니다. 공통 서비스는 플랫폼·Workspace·Reaction 사용자에 해당하는 연결과 규칙을 찾고, 수집 작업이 처리할 카테고리를 이벤트 수신 시점에 기록합니다. Slack과 Discord 메시지 조회 구현체를 제공합니다.
 
 ## 이벤트 수신함
 
@@ -12,4 +12,4 @@
 
 현재 DB의 `message_ts` 컬럼과 메시지 조회 API의 `messageTs` 필드 이름은 Slack에서 시작한 기존 계약입니다. 공통 이벤트 모델에서는 이를 플랫폼의 메시지 식별자인 `messageId`로 다룹니다. 향후 공개 API 필드 이름 변경은 별도 호환성 정책과 함께 진행해야 합니다.
 
-Discord 서버 OAuth 연결은 구현했지만, Reaction은 HTTP Webhook이 아닌 Gateway에서 받으므로 이벤트 수신과 메시지 조회 구현체가 아직 필요합니다. 플랫폼별 이벤트 변환·이모지 정규화도 추가해야 합니다.
+Discord는 Gateway의 `MESSAGE_REACTION_ADD`를 수신합니다. Discord 규칙은 Unicode 이모지 문자 또는 `custom:<이모지 ID>`를 사용하며, Gateway 이벤트의 세션 키와 순서 번호를 합쳐 중복 전달을 구분합니다. Gateway 수신과 Discord 메시지 조회의 설정 및 제약은 [Discord 서버 연결](../discord-connection/README.md)을 참고합니다.
