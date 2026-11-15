@@ -80,6 +80,11 @@ pickip:
       client-secret: ${MATTERMOST_CLIENT_SECRET}
       bot-token: ${MATTERMOST_BOT_TOKEN}
       redirect-uri: ${MATTERMOST_REDIRECT_URI}
+      capture:
+        websocket-enabled: ${MATTERMOST_WEBSOCKET_ENABLED:false}
+        retry-capacity: ${MATTERMOST_RETRY_CAPACITY:1000}
+        retry-initial-delay: ${MATTERMOST_RETRY_INITIAL_DELAY:5s}
+        retry-max-delay: ${MATTERMOST_RETRY_MAX_DELAY:1m}
   capture:
     enabled: true
     poll-interval: 5s

@@ -6,7 +6,7 @@ PICKIP 사용자는 자신의 플랫폼 연결마다 어떤 Reaction을 어느 �
 
 Slack 연결에는 `reaction_added` 이벤트의 `reaction` 필드와 **정확히 같은 이름**을 입력합니다. 예를 들어 `thumbsup`, `white_check_mark`, `bulb`를 사용합니다. `✅` 같은 화면용 Unicode 문자나 `:thumbsup:`처럼 양쪽에 콜론을 붙인 표기는 받지 않습니다. 피부색 변형은 `thumbsup::skin-tone-2` 형식을 사용할 수 있습니다. Slack 사용자 정의 이모지도 이벤트에서 전달되는 이름으로 등록합니다.
 
-이모지의 원시 식별자는 플랫폼마다 다르므로 플랫폼별 처리기로 검증합니다. Discord에서는 Unicode 이모지 문자 또는 `custom:<이모지 ID>`를 사용합니다. Mattermost 연결에 규칙 API를 호출하면 아직 `UNSUPPORTED_PLATFORM_RULE`을 반환합니다.
+이모지의 원시 식별자는 플랫폼마다 다르므로 플랫폼별 처리기로 검증합니다. Discord에서는 Unicode 이모지 문자 또는 `custom:<이모지 ID>`를 사용합니다. Mattermost에서는 `reaction_added`의 `emoji_name` 값을 그대로 사용하며, `white_check_mark`처럼 소문자 이름을 콜론 없이 입력합니다. `✅` 같은 Unicode 문자는 Mattermost 규칙에서 받지 않습니다.
 
 ## API
 

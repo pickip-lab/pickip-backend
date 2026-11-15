@@ -144,6 +144,32 @@ class ReactionRuleIntegrationTests {
     }
 
     @Test
+    void mattermostRuleAcceptsEmojiNameAndRejectsUnicode() throws Exception {
+        Long owner = user();
+        Long installation = jdbc.queryForObject("""
+                INSERT INTO platform_installations
+                    (provider, external_workspace_id, external_workspace_name, encrypted_credential, status, connected_at)
+                VALUES ('MATTERMOST', 'http://localhost:8065', 'Server', 'test-credential',
+                        'CONNECTED', CURRENT_TIMESTAMP) RETURNING id
+                """, Long.class);
+        Long connection = jdbc.queryForObject("""
+                INSERT INTO platform_connections
+                    (user_id, provider, external_workspace_id, external_workspace_name,
+                     external_user_id, installation_id, status, connected_at)
+                VALUES (?, 'MATTERMOST', 'http://localhost:8065', 'Server',
+                        'aaaaaaaaaaaaaaaaaaaaaaaaaa', ?, 'CONNECTED', CURRENT_TIMESTAMP) RETURNING id
+                """, Long.class, owner, installation);
+        create(owner, connection, "white_check_mark", "DECISION");
+        mvc.perform(post(path(connection)).with(jwt().jwt(token -> token.subject(owner.toString())))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"emoji":"✅","category":"IDEA"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REACTION_EMOJI"));
+    }
+
+    @Test
     void schemaUsesIdentityAndNoForeignKey() {
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM information_schema.columns
