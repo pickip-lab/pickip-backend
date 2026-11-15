@@ -17,6 +17,8 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -75,6 +77,8 @@ class CapturedMessageQueryIntegrationTests {
                 .andExpect(status().isOk()).andReturn());
         assertThat(firstPage.path("items").size()).isEqualTo(2);
         assertThat(firstPage.path("items").get(0).path("id").longValue()).isEqualTo(fourth);
+        assertThat(firstPage.path("items").get(0).path("messageId").textValue()).isEqualTo("1000.000004");
+        assertThat(firstPage.path("items").get(0).path("messageTs").textValue()).isEqualTo("1000.000004");
         assertThat(firstPage.path("items").get(1).path("id").longValue()).isEqualTo(third);
         String cursor = firstPage.path("nextCursor").textValue();
         assertThat(cursor).isNotBlank();
@@ -86,6 +90,49 @@ class CapturedMessageQueryIntegrationTests {
         assertThat(secondPage.path("items").get(0).path("id").longValue()).isEqualTo(second);
         assertThat(secondPage.path("items").get(1).path("id").longValue()).isEqualTo(first);
         assertThat(secondPage.path("nextCursor").isNull()).isTrue();
+    }
+
+    @Test
+    void cursorBelongsToOriginalUserAndFilters() throws Exception {
+        Long owner = user("ACTIVE");
+        Long other = user("ACTIVE");
+        Long older = message(owner, "SLACK", "5000.000001", TEN);
+        Long newer = message(owner, "SLACK", "5000.000002", ELEVEN);
+        category(older, "DECISION", "white_check_mark");
+        category(newer, "DECISION", "white_check_mark");
+        JsonNode page = body(mvc.perform(get("/api/v1/messages")
+                        .param("category", "decision").param("provider", "slack").param("size", "1")
+                        .with(jwt().jwt(token -> token.subject(owner.toString()))))
+                .andExpect(status().isOk()).andReturn());
+        String cursor = page.path("nextCursor").textValue();
+        assertThat(cursor).isNotBlank();
+
+        mvc.perform(get("/api/v1/messages").param("cursor", cursor)
+                        .param("category", "DECISION").param("provider", "SLACK")
+                        .with(jwt().jwt(token -> token.subject(owner.toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(older));
+        mvc.perform(get("/api/v1/messages").param("cursor", cursor)
+                        .param("category", "IDEA").param("provider", "SLACK")
+                        .with(jwt().jwt(token -> token.subject(owner.toString()))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_MESSAGE_CURSOR"));
+        mvc.perform(get("/api/v1/messages").param("cursor", cursor)
+                        .param("category", "DECISION").param("provider", "DISCORD")
+                        .with(jwt().jwt(token -> token.subject(owner.toString()))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_MESSAGE_CURSOR"));
+        mvc.perform(get("/api/v1/messages").param("cursor", cursor)
+                        .param("category", "DECISION").param("provider", "SLACK")
+                        .with(jwt().jwt(token -> token.subject(other.toString()))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_MESSAGE_CURSOR"));
+        String legacy = Base64.getUrlEncoder().withoutPadding().encodeToString(
+                ("2026-11-07T11:00:00Z|" + newer).getBytes(StandardCharsets.UTF_8));
+        mvc.perform(get("/api/v1/messages").param("cursor", legacy)
+                        .with(jwt().jwt(token -> token.subject(owner.toString()))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_MESSAGE_CURSOR"));
     }
 
     @Test
@@ -119,6 +166,7 @@ class CapturedMessageQueryIntegrationTests {
                         .with(jwt().jwt(token -> token.subject(owner.toString()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.messageText").value("message 3000.000001"))
+                .andExpect(jsonPath("$.messageId").value("3000.000001"))
                 .andExpect(jsonPath("$.workspaceName").value("Team"))
                 .andExpect(jsonPath("$.permalink").value("https://example.slack.com/message"))
                 .andExpect(jsonPath("$.categories[0].category").value("BOOKMARK"))

@@ -2,9 +2,7 @@
 
 Pick it, Keep it.
 
-PICKIP은 Slack 등의 메신저에서 Emoji Reaction으로 중요한 메시지를 수집하고 분류하는 개인 메시지 보관함입니다.
-
-현재 MVP는 Slack의 `reaction_added` 이벤트를 이용한 메시지 수집을 목표로 합니다.
+PICKIP은 Slack, Discord, Mattermost에서 Emoji Reaction으로 중요한 메시지를 수집하고 분류하는 개인 메시지 보관함입니다.
 
 ## Tech Stack
 
