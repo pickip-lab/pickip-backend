@@ -17,6 +17,11 @@ public class DiscordReactionGatewayHandler {
         this.reactions = reactions;
     }
 
+    void accept(DiscordGatewayReaction reaction) {
+        accept(reaction.sessionKey(), reaction.sequence(), reaction.guildId(), reaction.actorUserId(),
+                reaction.channelId(), reaction.messageId(), reaction.emojiName(), reaction.customEmojiId());
+    }
+
     public void accept(String sessionKey, long sequence, String guildId, String actorUserId,
                        String channelId, String messageId, String emojiName, String customEmojiId) {
         if (sessionKey == null || sessionKey.isBlank() || sequence < 0

@@ -15,7 +15,7 @@ public class DiscordGatewayLifecycle {
     private final DiscordCaptureProperties capture;
     private final DiscordProperties discord;
     private final DiscordGatewayListener listener;
-    private JDA gateway;
+    private volatile JDA gateway;
 
     public DiscordGatewayLifecycle(DiscordCaptureProperties capture, DiscordProperties discord,
                                    DiscordGatewayListener listener) {
@@ -35,5 +35,11 @@ public class DiscordGatewayLifecycle {
     @PreDestroy
     public void stop() {
         if (gateway != null) gateway.shutdown();
+    }
+
+    public String status() {
+        if (!capture.gatewayEnabled()) return "DISABLED";
+        JDA current = gateway;
+        return current == null ? "STARTING" : current.getStatus().name();
     }
 }
