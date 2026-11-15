@@ -11,7 +11,7 @@ Authorization: Bearer {{accessToken}}
 GET {{baseUrl}}/api/v1/messages?category=DECISION&provider=SLACK&size=20
 Authorization: Bearer {{accessToken}}
 
-### 다음 페이지 (앞 페이지와 동일한 필터 사용)
+### 다음 페이지 (같은 사용자와 필터 사용)
 GET {{baseUrl}}/api/v1/messages?category=DECISION&provider=SLACK&size=20&cursor={{nextCursor}}
 Authorization: Bearer {{accessToken}}
 

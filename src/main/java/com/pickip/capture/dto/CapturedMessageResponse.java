@@ -9,7 +9,7 @@ import java.util.List;
 
 public record CapturedMessageResponse(Long id, Long connectionId, PlatformProvider provider,
                                       String workspaceId, String workspaceName,
-                                      String channelId, String channelName, String messageTs,
+                                      String channelId, String channelName, String messageId, String messageTs,
                                       String messageText, String authorId, String authorName,
                                       String permalink, Instant messageCreatedAt, Instant capturedAt,
                                       boolean categoriesCustomized,
@@ -18,7 +18,7 @@ public record CapturedMessageResponse(Long id, Long connectionId, PlatformProvid
     public static CapturedMessageResponse from(CapturedMessage message) {
         return new CapturedMessageResponse(message.id(), message.connectionId(), message.provider(),
                 message.workspaceId(), message.workspaceName(), message.channelId(), message.channelName(),
-                message.messageTs(), message.messageText(), message.authorId(), message.authorName(),
+                message.messageId(), message.messageId(), message.messageText(), message.authorId(), message.authorName(),
                 message.permalink(), message.messageCreatedAt(), message.capturedAt(),
                 message.categoriesCustomized(),
                 message.categories().stream()

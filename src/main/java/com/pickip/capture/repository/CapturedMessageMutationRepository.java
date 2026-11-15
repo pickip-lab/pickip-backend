@@ -71,7 +71,7 @@ public class CapturedMessageMutationRepository {
                 VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT (user_id, provider, workspace_id, channel_id, message_ts) DO NOTHING
                 """, userId, key.provider().name(), key.workspaceId(), key.channelId(),
-                key.messageTs(), atUtc(now));
+                key.messageId(), atUtc(now));
         jdbc.update("DELETE FROM captured_message_manual_categories WHERE captured_message_id = ?", key.id());
         jdbc.update("DELETE FROM captured_message_categories WHERE captured_message_id = ?", key.id());
         jdbc.update("DELETE FROM captured_messages WHERE id = ? AND user_id = ?", key.id(), userId);
@@ -81,11 +81,11 @@ public class CapturedMessageMutationRepository {
                 SET status = 'IGNORED', lease_until = NULL
                 WHERE provider = ? AND connection_id = ? AND workspace_id = ? AND channel_id = ?
                   AND message_ts = ? AND status IN ('PENDING', 'PROCESSING', 'WAITING_CONNECTION')
-                """, key.provider().name(), key.connectionId(), key.workspaceId(), key.channelId(), key.messageTs());
+                """, key.provider().name(), key.connectionId(), key.workspaceId(), key.channelId(), key.messageId());
     }
 
     private OffsetDateTime atUtc(Instant instant) { return OffsetDateTime.ofInstant(instant, ZoneOffset.UTC); }
 
     public record MessageSourceKey(Long id, Long connectionId, PlatformProvider provider,
-                                   String workspaceId, String channelId, String messageTs) {}
+                                   String workspaceId, String channelId, String messageId) {}
 }

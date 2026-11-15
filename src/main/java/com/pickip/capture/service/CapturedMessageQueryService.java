@@ -34,13 +34,13 @@ public class CapturedMessageQueryService {
         }
         ReactionCategory category = parseCategory(categoryValue);
         PlatformProvider provider = parseProvider(providerValue);
-        MessageCursorCodec.Cursor cursor = MessageCursorCodec.decode(cursorValue);
+        MessageCursorCodec.Cursor cursor = MessageCursorCodec.decode(cursorValue, userId, category, provider);
         List<CapturedMessage> found = repository.list(userId, category, provider,
                 cursor == null ? null : cursor.capturedAt(), cursor == null ? null : cursor.id(), size + 1);
         boolean hasMore = found.size() > size;
         List<CapturedMessage> page = hasMore ? found.subList(0, size) : found;
         return new CapturedMessagePageResponse(page.stream().map(CapturedMessageResponse::from).toList(),
-                hasMore ? MessageCursorCodec.encode(page.getLast()) : null);
+                hasMore ? MessageCursorCodec.encode(page.getLast(), userId, category, provider) : null);
     }
 
     @Transactional(readOnly = true)

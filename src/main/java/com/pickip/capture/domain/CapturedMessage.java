@@ -7,7 +7,7 @@ import java.util.List;
 
 public record CapturedMessage(Long id, Long connectionId, PlatformProvider provider,
                               String workspaceId, String workspaceName,
-                              String channelId, String channelName, String messageTs,
+                              String channelId, String channelName, String messageId,
                               String messageText, String authorId, String authorName,
                               String permalink, Instant messageCreatedAt, Instant capturedAt,
                               boolean categoriesCustomized,
@@ -16,7 +16,7 @@ public record CapturedMessage(Long id, Long connectionId, PlatformProvider provi
     public CapturedMessage withCategories(List<CapturedMessageCategory> effective,
                                           List<CapturedMessageCategory> original) {
         return new CapturedMessage(id, connectionId, provider, workspaceId, workspaceName,
-                channelId, channelName, messageTs, messageText, authorId, authorName,
+                channelId, channelName, messageId, messageText, authorId, authorName,
                 permalink, messageCreatedAt, capturedAt, categoriesCustomized,
                 List.copyOf(effective), List.copyOf(original));
     }

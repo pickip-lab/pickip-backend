@@ -10,7 +10,7 @@ Slack Webhook, Discord Gateway, Mattermost WebSocket 어댑터는 플랫폼별 �
 
 메시지 Reaction이 규칙에 맞으면 `PENDING`으로 저장합니다. 연결 오류 중에는 `WAITING_CONNECTION`으로 두었다가 재인증 후 처리합니다. 수집 작업은 이벤트의 `provider`로 연결과 설치를 검증하고 해당 `MessageSource` 구현체를 선택합니다. 메시지 삭제와 연결 해제에 따른 대기 이벤트 정리도 모든 플랫폼에 동일하게 적용합니다.
 
-현재 DB의 `message_ts` 컬럼과 메시지 조회 API의 `messageTs` 필드 이름은 Slack에서 시작한 기존 계약입니다. 공통 이벤트 모델에서는 이를 플랫폼의 메시지 식별자인 `messageId`로 다룹니다. 향후 공개 API 필드 이름 변경은 별도 호환성 정책과 함께 진행해야 합니다.
+현재 DB의 `message_ts` 컬럼과 메시지 조회 API의 `messageTs` 필드 이름은 Slack에서 시작한 기존 계약입니다. 공통 이벤트 모델에서는 이를 플랫폼의 메시지 식별자인 `messageId`로 다룹니다. 조회 API에는 플랫폼 공통 `messageId` 필드를 추가하고 기존 `messageTs`를 호환 필드로 유지합니다.
 
 Discord는 Gateway의 `MESSAGE_REACTION_ADD`를 수신합니다. Discord 규칙은 Unicode 이모지 문자 또는 `custom:<이모지 ID>`를 사용하며, Gateway 이벤트의 세션 키와 순서 번호를 합쳐 중복 전달을 구분합니다. Gateway 수신과 Discord 메시지 조회의 설정 및 제약은 [Discord 서버 연결](../discord-connection/README.md)을 참고합니다.
 
