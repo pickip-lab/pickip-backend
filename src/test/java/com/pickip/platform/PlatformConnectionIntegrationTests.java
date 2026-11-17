@@ -144,6 +144,29 @@ class PlatformConnectionIntegrationTests {
     }
 
     @Test
+    void deniedWebAuthorizationReturnsToWebAndCannotBeReplayed() throws Exception {
+        Long owner = createUser();
+        MvcResult authorization = mvc.perform(post("/api/v1/platform-connections/slack/web/authorize")
+                        .with(jwt().jwt(token -> token.subject(owner.toString()))))
+                .andExpect(status().isOk()).andReturn();
+        String url = com.jayway.jsonpath.JsonPath.read(
+                authorization.getResponse().getContentAsString(), "$.authorizationUrl");
+        String state = query(url, "state");
+
+        MvcResult denied = mvc.perform(get("/api/v1/platform-connections/slack/callback")
+                        .param("state", state).param("error", "access_denied"))
+                .andExpect(status().isFound()).andReturn();
+        assertThat(denied.getResponse().getHeader("Location"))
+                .isEqualTo("http://localhost:5173/connections/callback?provider=slack&error=authorization_denied");
+        mvc.perform(get("/api/v1/platform-connections/slack/callback")
+                        .param("state", state).param("error", "access_denied"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/platform-connections/slack/callback")
+                        .param("state", state).param("code", "later-code"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void providerExchangeRunsOutsideDatabaseTransaction() throws Exception {
         Long owner = createUser();
         String state = begin(owner);
