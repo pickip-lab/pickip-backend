@@ -49,6 +49,7 @@ pickip:
     connection-attempt-ttl: 10m
     credential-key: ${PLATFORM_CREDENTIAL_KEY}
     app-redirect-uri: ${PLATFORM_APP_REDIRECT_URI:pickip://platform/callback}
+    web-redirect-uri: ${PLATFORM_WEB_REDIRECT_URI:http://localhost:5173/connections/callback}
     slack:
       client-id: ${SLACK_CLIENT_ID}
       client-secret: ${SLACK_CLIENT_SECRET}

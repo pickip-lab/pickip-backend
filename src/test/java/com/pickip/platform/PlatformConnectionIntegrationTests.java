@@ -29,6 +29,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -112,6 +113,34 @@ class PlatformConnectionIntegrationTests {
         mvc.perform(get("/api/v1/platform-connections")
                         .with(jwt().jwt(token -> token.subject(owner.toString()))))
                 .andExpect(jsonPath("$[0].status").value("DISCONNECTED"));
+    }
+
+    @Test
+    void webAuthorizationReturnsUrlAndCallbackReturnsToWeb() throws Exception {
+        Long owner = createUser();
+        mvc.perform(post("/api/v1/platform-connections/slack/web/authorize"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/platform-connections/unknown/web/authorize")
+                        .with(jwt().jwt(token -> token.subject(owner.toString()))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PLATFORM_PROVIDER"));
+        MvcResult response = mvc.perform(post("/api/v1/platform-connections/slack/web/authorize")
+                        .with(jwt().jwt(token -> token.subject(owner.toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.authorizationUrl").isNotEmpty())
+                .andReturn();
+        String authorizationUrl = com.jayway.jsonpath.JsonPath.read(
+                response.getResponse().getContentAsString(), "$.authorizationUrl");
+        assertThat(authorizationUrl).startsWith("https://slack.com/oauth/v2/authorize");
+        String state = query(authorizationUrl, "state");
+
+        doReturn(new ConnectedWorkspace("T-web", "Web Workspace", "U-web", "xoxb-web-token"))
+                .when(slack).exchange("web-code");
+        MvcResult callback = mvc.perform(get("/api/v1/platform-connections/slack/callback")
+                        .param("code", "web-code").param("state", state))
+                .andExpect(status().isFound()).andReturn();
+        assertThat(callback.getResponse().getHeader("Location"))
+                .startsWith("http://localhost:5173/connections/callback?provider=slack&connectionId=");
     }
 
     @Test
