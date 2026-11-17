@@ -99,6 +99,21 @@ public class PlatformConnectionService {
         return transactions.execute(ignored -> finishConnection(provider, stateHash, workspace));
     }
 
+    @Transactional
+    public URI deny(PlatformProvider provider, String state) {
+        PlatformConnectionAttempt attempt = attempts.findByStateHashForUpdate(tokens.hash(state))
+                .orElseThrow(this::invalidAttempt);
+        Instant now = clock.instant();
+        if (attempt.getProvider() != provider || !attempt.canConsumeAt(now)) {
+            throw invalidAttempt();
+        }
+        attempt.consume(now);
+        return UriComponentsBuilder.fromUriString(attempt.getReturnUri())
+                .queryParam("provider", provider.name().toLowerCase(java.util.Locale.ROOT))
+                .queryParam("error", "authorization_denied")
+                .build().encode().toUri();
+    }
+
     private URI finishConnection(PlatformProvider provider, String stateHash, ConnectedWorkspace workspace) {
         Instant now = clock.instant();
         PlatformConnectionAttempt attempt = attempts.findByStateHashForUpdate(stateHash)

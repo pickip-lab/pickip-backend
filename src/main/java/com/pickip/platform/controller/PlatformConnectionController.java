@@ -38,7 +38,16 @@ public class PlatformConnectionController {
     }
 
     @GetMapping("/slack/callback")
-    public ResponseEntity<Void> callback(@RequestParam String code, @RequestParam String state) {
+    public ResponseEntity<Void> callback(@RequestParam(required = false) String code,
+                                         @RequestParam String state,
+                                         @RequestParam(required = false) String error) {
+        if (error != null) {
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .location(service.deny(PlatformProvider.SLACK, state)).build();
+        }
+        if (code == null || code.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_SLACK_CALLBACK", "Slack 인증 코드가 없습니다.");
+        }
         return ResponseEntity.status(HttpStatus.FOUND)
                 .location(service.complete(PlatformProvider.SLACK, code, state)).build();
     }
@@ -55,7 +64,8 @@ public class PlatformConnectionController {
                                                  @RequestParam(required = false) String iss,
                                                  @RequestParam(required = false) String error) {
         if (error != null) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "DISCORD_OAUTH_DENIED", "Discord 연결이 승인되지 않았습니다.");
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .location(service.deny(PlatformProvider.DISCORD, state)).build();
         }
         if (!"https://discord.com".equals(iss)) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_DISCORD_ISSUER",
@@ -80,8 +90,8 @@ public class PlatformConnectionController {
                                                    @RequestParam String state,
                                                    @RequestParam(required = false) String error) {
         if (error != null) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "MATTERMOST_OAUTH_DENIED",
-                    "Mattermost 연결이 승인되지 않았습니다.");
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .location(service.deny(PlatformProvider.MATTERMOST, state)).build();
         }
         if (code == null || code.isBlank()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_MATTERMOST_CALLBACK",
