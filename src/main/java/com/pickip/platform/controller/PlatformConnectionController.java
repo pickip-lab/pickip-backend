@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
+import java.util.Locale;
 
 @RestController
 @RequestMapping("/api/v1/platform-connections")
@@ -16,6 +17,19 @@ public class PlatformConnectionController {
     private final PlatformConnectionService service;
 
     public PlatformConnectionController(PlatformConnectionService service) { this.service = service; }
+
+    @PostMapping("/{provider}/web/authorize")
+    public WebAuthorizationResponse authorizeWeb(JwtAuthenticationToken authentication, @PathVariable String provider) {
+        PlatformProvider selected;
+        try {
+            selected = PlatformProvider.valueOf(provider.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PLATFORM_PROVIDER", "지원하지 않는 플랫폼입니다.");
+        }
+        return new WebAuthorizationResponse(service.beginForWeb(userId(authentication), selected).toString());
+    }
+
+    public record WebAuthorizationResponse(String authorizationUrl) {}
 
     @GetMapping("/slack/authorize")
     public ResponseEntity<Void> authorize(JwtAuthenticationToken authentication) {

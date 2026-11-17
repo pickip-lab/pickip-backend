@@ -59,12 +59,21 @@ public class PlatformConnectionService {
 
     @Transactional
     public URI begin(Long userId, PlatformProvider provider) {
+        return begin(userId, provider, properties.appRedirectUri());
+    }
+
+    @Transactional
+    public URI beginForWeb(Long userId, PlatformProvider provider) {
+        return begin(userId, provider, properties.webRedirectUri());
+    }
+
+    private URI begin(Long userId, PlatformProvider provider, String returnUri) {
         auth.getUser(userId);
         PlatformOAuthClient client = clients.get(provider);
         Instant now = clock.instant();
         String state = tokens.randomToken();
         attempts.save(new PlatformConnectionAttempt(userId, provider, tokens.hash(state),
-                now.plus(properties.connectionAttemptTtl()), now));
+                now.plus(properties.connectionAttemptTtl()), now, returnUri));
         return client.buildAuthorizationUri(state);
     }
 
@@ -132,7 +141,7 @@ public class PlatformConnectionService {
                 .toList();
         eventQueue.resume(activeConnections, now);
         attempt.consume(now);
-        return UriComponentsBuilder.fromUriString(properties.appRedirectUri())
+        return UriComponentsBuilder.fromUriString(attempt.getReturnUri())
                 .queryParam("provider", provider.name().toLowerCase(java.util.Locale.ROOT))
                 .queryParam("connectionId", connection.getId())
                 .build().encode().toUri();

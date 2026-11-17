@@ -10,4 +10,5 @@ import java.time.Duration;
 @ConfigurationProperties("pickip.platform")
 public record PlatformProperties(@NotNull Duration connectionAttemptTtl,
                                  @NotBlank String credentialKey,
-                                 @NotBlank String appRedirectUri) {}
+                                 @NotBlank String appRedirectUri,
+                                 @NotBlank String webRedirectUri) {}

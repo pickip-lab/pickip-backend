@@ -20,7 +20,7 @@ class PlatformDomainTests {
     @Test
     void stateExpiresAndCanBeConsumedOnlyOnce() {
         PlatformConnectionAttempt attempt = new PlatformConnectionAttempt(1L, PlatformProvider.SLACK,
-                "hash", now.plus(Duration.ofMinutes(10)), now);
+                "hash", now.plus(Duration.ofMinutes(10)), now, "pickip://callback");
         assertThat(attempt.canConsumeAt(now)).isTrue();
         assertThat(attempt.canConsumeAt(now.plus(Duration.ofMinutes(10)))).isFalse();
         attempt.consume(now);
@@ -30,7 +30,7 @@ class PlatformDomainTests {
     @Test
     void credentialIsEncryptedWithFreshNonceAndTamperingIsRejected() {
         CredentialCipher cipher = new CredentialCipher(new PlatformProperties(Duration.ofMinutes(10),
-                "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=", "pickip://callback"));
+                "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=", "pickip://callback", "http://localhost:5173/connections/callback"));
         String first = cipher.encrypt("xoxb-secret");
         String second = cipher.encrypt("xoxb-secret");
         assertThat(first).isNotEqualTo(second).doesNotContain("xoxb-secret");

@@ -13,6 +13,7 @@ Slack 앱의 OAuth & Permissions에서 서버 callback 주소를 Redirect URL로
 | `SLACK_REDIRECT_URI` | Slack OAuth callback. Slack 앱 설정과 일치해야 함 |
 | `PLATFORM_CREDENTIAL_KEY` | AES-256-GCM 키. `openssl rand -base64 32`로 생성 |
 | `PLATFORM_APP_REDIRECT_URI` | 연결 완료 후 이동할 앱 주소. 기본값 `pickip://platform/callback` |
+| `PLATFORM_WEB_REDIRECT_URI` | 웹 연결 완료 주소. 기본값 `http://localhost:5173/connections/callback` |
 
 설정값은 셸 또는 IDE 환경변수로 전달합니다. `.env.example`은 예시이며 Spring Boot가 `.env` 파일을 자동으로 읽지는 않습니다. 운영 환경에서는 로컬 기본 키와 placeholder Client ID/Secret을 사용하지 않습니다. 암호화 키를 교체하려면 기존 연결의 자격 증명 재암호화 또는 재연결이 필요합니다.
 
@@ -25,6 +26,8 @@ Slack 앱의 OAuth & Permissions에서 서버 callback 주소를 Redirect URL로
 5. `team.id`의 Workspace 설치에는 암호화한 bot token을 한 번 저장하고, `authed_user.id`는 PICKIP 사용자별 연결에 저장합니다.
 6. 앱 callback URI로 `provider`와 `connectionId`만 전달합니다. 앱은 목록 API로 상태를 조회합니다.
 
+웹에서는 Bearer 토큰으로 `POST /api/v1/platform-connections/{provider}/web/authorize`를 호출한 뒤, 응답의 `authorizationUrl`로 이동합니다. 서버는 요청마다 앱 또는 웹 반환 주소를 state와 함께 저장합니다. OAuth callback이 완료되면 해당 주소로 `provider`와 `connectionId`를 전달합니다. 반환 주소는 서버 설정에서만 선택하며 요청에서 임의 URL을 받지 않습니다.
+
 서버는 일회용 `state`를 짧은 DB 트랜잭션에서 선점하고 Slack API를 호출합니다. 제공자 오류가 발생하면 같은 `state`를 재사용하지 않고 연결 절차를 새로 시작합니다. 첫 Workspace 연결이 동시에 들어와도 Workspace ID를 기준으로 설치 생성 작업을 직렬화합니다.
 
 동일 PICKIP 사용자가 동일 Workspace를 다시 설치하면 기존 연결 정보를 갱신합니다. 같은 Workspace를 서로 다른 PICKIP 사용자가 연결할 수도 있습니다. 한 Slack 사용자 ID는 같은 Workspace에서 동시에 하나의 PICKIP 계정에만 연결됩니다. 사용자 연결 해제는 그 사용자의 수집만 중단하며, 마지막 연결이 해제되면 로컬 bot token을 지웁니다. Slack 앱 전체 설치나 Workspace의 다른 사용자 연결은 해제하지 않습니다.
@@ -34,6 +37,7 @@ Slack 앱의 OAuth & Permissions에서 서버 callback 주소를 Redirect URL로
 | Method | Endpoint | 인증 | 설명 |
 |---|---|---|---|
 | `GET` | `/api/v1/platform-connections/slack/authorize` | Bearer | Slack 설치 시작 |
+| `POST` | `/api/v1/platform-connections/{provider}/web/authorize` | Bearer | 웹에서 설치 시작. `authorizationUrl` 반환 |
 | `GET` | `/api/v1/platform-connections/slack/callback` | Public + state | Slack OAuth callback |
 | `GET` | `/api/v1/platform-connections` | Bearer | 내 연결 목록 |
 | `DELETE` | `/api/v1/platform-connections/{id}` | Bearer | 내 연결 해제 |

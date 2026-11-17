@@ -22,16 +22,19 @@ public class PlatformConnectionAttempt {
     private Instant claimedAt;
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
+    @Column(name = "return_uri", nullable = false, length = 2048)
+    private String returnUri;
 
     protected PlatformConnectionAttempt() {}
 
     public PlatformConnectionAttempt(Long userId, PlatformProvider provider, String stateHash,
-                                     Instant expiresAt, Instant createdAt) {
+                                     Instant expiresAt, Instant createdAt, String returnUri) {
         this.userId = userId;
         this.provider = provider;
         this.stateHash = stateHash;
         this.expiresAt = expiresAt;
         this.createdAt = createdAt;
+        this.returnUri = returnUri;
     }
 
     public boolean canConsumeAt(Instant now) {
@@ -46,4 +49,5 @@ public class PlatformConnectionAttempt {
     public void consume(Instant now) { this.consumedAt = now; }
     public Long getUserId() { return userId; }
     public PlatformProvider getProvider() { return provider; }
+    public String getReturnUri() { return returnUri; }
 }
