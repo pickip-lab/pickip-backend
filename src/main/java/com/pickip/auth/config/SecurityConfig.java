@@ -33,7 +33,8 @@ public class SecurityConfig {
                 .logout(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/api/v1/auth/oauth/**", "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
+                        .requestMatchers("/api/v1/auth/oauth/**", "/api/v1/auth/refresh", "/api/v1/auth/logout",
+                                "/api/v1/auth/web/**").permitAll()
                         .requestMatchers("/api/v1/platform-connections/slack/callback",
                                 "/api/v1/platform-connections/discord/callback",
                                 "/api/v1/platform-connections/mattermost/callback").permitAll()

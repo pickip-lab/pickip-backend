@@ -10,6 +10,8 @@ spring:
 pickip:
   auth:
     jwt-secret: ${JWT_SECRET:bG9jYWwtb25seS1waWNraXAtand0LXNpZ25pbmcta2V5LTMyLWJ5dGVz}
+    web:
+      secure-cookie: ${WEB_REFRESH_COOKIE_SECURE:false}
   oauth:
     kakao:
       client-id: ${KAKAO_CLIENT_ID:local-kakao-client-id}
