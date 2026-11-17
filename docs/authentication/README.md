@@ -13,6 +13,9 @@ PICKIP의 소셜 로그인, 토큰 정책, 환경 설정 및 API 사용 방법�
 | `KAKAO_CLIENT_SECRET` | Kakao Client Secret | local placeholder |
 | `KAKAO_REDIRECT_URI` | 서버의 Kakao callback URI | `http://localhost:8080/api/v1/auth/oauth/kakao/callback` |
 | `APP_REDIRECT_URI` | 허용할 모바일 앱 callback URI | `pickip://auth/callback` |
+| `WEB_REDIRECT_URI` | 허용할 웹 로그인 callback URI | `http://localhost:5173/auth/callback` |
+| `WEB_ORIGIN` | 웹 인증 요청에 허용할 Origin | `http://localhost:5173` |
+| `WEB_REFRESH_COOKIE_SECURE` | 웹 Refresh Cookie에 Secure 적용 | 운영 `true`, 로컬 프로필 `false` |
 
 운영 환경에서 사용할 JWT secret은 다음 명령으로 생성할 수 있습니다.
 
@@ -63,6 +66,12 @@ Access Token과 Refresh Token은 앱 callback URI에 포함하지 않습니다.
 | 일회용 교환 코드 | 5분 만료, 한 번만 사용 가능 |
 | Refresh Token 저장 | 원문 대신 SHA-256 해시 저장 |
 | Refresh | 기존 Refresh Token 폐기 후 새 토큰 발급 |
+
+## 웹 로그인
+
+웹도 Kakao OAuth와 PKCE를 사용합니다. `authorize` 요청의 `appRedirectUri`에는 정확히 등록된 `WEB_REDIRECT_URI`를 전달합니다. callback으로 받은 일회용 `code`와 PKCE verifier를 `POST /api/v1/auth/web/exchange`에 보내면 Access Token은 응답 본문에, Refresh Token은 `HttpOnly; SameSite=Strict` 쿠키에 들어갑니다. 웹은 Access Token을 메모리에만 보관하고 페이지를 다시 열면 `POST /api/v1/auth/web/refresh`로 갱신합니다. 로그아웃은 `POST /api/v1/auth/web/logout`입니다.
+
+웹 인증 POST 요청은 `WEB_ORIGIN`과 일치하는 `Origin` 헤더만 허용합니다. 쿠키의 경로는 `/api/v1/auth/web`이며 응답은 `Cache-Control: no-store`입니다. 로컬 개발에서는 Vite의 `/api` 프록시로 같은 출처 요청을 만들고, 운영에서는 HTTPS와 같은 출처의 리버스 프록시를 설정합니다. `WEB_REDIRECT_URI`와 `WEB_ORIGIN`은 운영 웹 주소로 함께 변경해야 합니다.
 
 ## API
 

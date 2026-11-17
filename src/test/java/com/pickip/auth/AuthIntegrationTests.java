@@ -6,6 +6,7 @@ import com.pickip.auth.oauth.SocialProfile;
 import com.pickip.auth.oauth.kakao.KakaoOAuthClient;
 import com.pickip.auth.service.AuthService;
 import com.pickip.auth.domain.SocialProvider;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +46,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AuthIntegrationTests {
 
     private static final String APP_REDIRECT_URI = "pickip://auth/callback";
+    private static final String WEB_REDIRECT_URI = "http://localhost:5173/auth/callback";
+    private static final String WEB_ORIGIN = "http://localhost:5173";
     private static final String CODE_VERIFIER = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~";
 
     @Autowired
@@ -159,6 +162,63 @@ class AuthIntegrationTests {
                         .param("codeChallenge", pkceChallenge(CODE_VERIFIER)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_APP_REDIRECT_URI"));
+    }
+
+    @Test
+    void webLoginKeepsRefreshTokenInHttpOnlyCookieAndRotatesIt() throws Exception {
+        doReturn(new SocialProfile("web-user", "web@example.com", "웹 사용자", null))
+                .when(kakaoOAuthClient).fetchProfile("web-authorization-code");
+        String challenge = pkceChallenge(CODE_VERIFIER);
+        String state = queryParameter(authService.beginSocialLogin(SocialProvider.KAKAO,
+                WEB_REDIRECT_URI, challenge).toString(), "state");
+        String redirect = authService.completeSocialLogin(SocialProvider.KAKAO,
+                "web-authorization-code", state).toString();
+        assertThat(redirect).startsWith(WEB_REDIRECT_URI + "?code=");
+
+        String exchangeCode = queryParameter(redirect, "code");
+        String exchangeBody = """
+                {"code":"%s","codeVerifier":"%s"}
+                """.formatted(exchangeCode, CODE_VERIFIER);
+        mockMvc.perform(post("/api/v1/auth/web/exchange")
+                        .contentType(MediaType.APPLICATION_JSON).content(exchangeBody))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("INVALID_WEB_ORIGIN"));
+
+        MvcResult exchange = mockMvc.perform(post("/api/v1/auth/web/exchange")
+                        .header("Origin", WEB_ORIGIN)
+                        .contentType(MediaType.APPLICATION_JSON).content(exchangeBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isString())
+                .andExpect(jsonPath("$.refreshToken").doesNotExist())
+                .andReturn();
+        String firstCookie = exchange.getResponse().getHeader("Set-Cookie");
+        assertThat(firstCookie).contains("HttpOnly", "SameSite=Strict", "Path=/api/v1/auth/web");
+        assertThat(exchange.getResponse().getHeader("Cache-Control")).isEqualTo("no-store");
+
+        MvcResult refreshed = mockMvc.perform(post("/api/v1/auth/web/refresh")
+                        .header("Origin", WEB_ORIGIN).cookie(refreshCookie(firstCookie)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.refreshToken").doesNotExist())
+                .andReturn();
+        String secondCookie = refreshed.getResponse().getHeader("Set-Cookie");
+        assertThat(secondCookie).isNotEqualTo(firstCookie);
+
+        mockMvc.perform(post("/api/v1/auth/web/refresh")
+                        .header("Origin", WEB_ORIGIN).cookie(refreshCookie(firstCookie)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_REFRESH_TOKEN"));
+
+        mockMvc.perform(post("/api/v1/auth/web/logout")
+                        .header("Origin", WEB_ORIGIN).cookie(refreshCookie(secondCookie)))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(post("/api/v1/auth/web/refresh")
+                        .header("Origin", WEB_ORIGIN).cookie(refreshCookie(secondCookie)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private Cookie refreshCookie(String setCookie) {
+        String value = setCookie.substring("pickip_refresh=".length(), setCookie.indexOf(';'));
+        return new Cookie("pickip_refresh", value);
     }
 
     @Test

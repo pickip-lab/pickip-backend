@@ -33,6 +33,10 @@ pickip:
     jwt-secret: ${JWT_SECRET}
     allowed-app-redirect-uris:
       - ${APP_REDIRECT_URI:pickip://auth/callback}
+      - ${WEB_REDIRECT_URI:http://localhost:5173/auth/callback}
+    web:
+      origin: ${WEB_ORIGIN:http://localhost:5173}
+      secure-cookie: ${WEB_REFRESH_COOKIE_SECURE:true}
   oauth:
     kakao:
       client-id: ${KAKAO_CLIENT_ID}
