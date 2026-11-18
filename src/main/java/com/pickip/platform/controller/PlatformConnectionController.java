@@ -20,16 +20,15 @@ public class PlatformConnectionController {
 
     @PostMapping("/{provider}/web/authorize")
     public WebAuthorizationResponse authorizeWeb(JwtAuthenticationToken authentication, @PathVariable String provider) {
-        PlatformProvider selected;
-        try {
-            selected = PlatformProvider.valueOf(provider.toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException exception) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PLATFORM_PROVIDER", "지원하지 않는 플랫폼입니다.");
-        }
-        return new WebAuthorizationResponse(service.beginForWeb(userId(authentication), selected).toString());
+        return new WebAuthorizationResponse(service.beginForWeb(userId(authentication), provider(provider)).toString());
     }
 
     public record WebAuthorizationResponse(String authorizationUrl) {}
+
+    @PostMapping("/{provider}/app/authorize")
+    public WebAuthorizationResponse authorizeApp(JwtAuthenticationToken authentication, @PathVariable String provider) {
+        return new WebAuthorizationResponse(service.begin(userId(authentication), provider(provider)).toString());
+    }
 
     @GetMapping("/slack/authorize")
     public ResponseEntity<Void> authorize(JwtAuthenticationToken authentication) {
@@ -117,6 +116,14 @@ public class PlatformConnectionController {
             return Long.valueOf(authentication.getToken().getSubject());
         } catch (NumberFormatException exception) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_ACCESS_TOKEN", "Access Token의 사용자 식별자가 올바르지 않습니다.");
+        }
+    }
+
+    private PlatformProvider provider(String value) {
+        try {
+            return PlatformProvider.valueOf(value.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PLATFORM_PROVIDER", "지원하지 않는 플랫폼입니다.");
         }
     }
 }

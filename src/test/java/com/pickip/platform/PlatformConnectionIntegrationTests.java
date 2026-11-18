@@ -144,6 +144,29 @@ class PlatformConnectionIntegrationTests {
     }
 
     @Test
+    void appAuthorizationReturnsUrlAndCallbackReturnsToApp() throws Exception {
+        Long owner = createUser();
+        mvc.perform(post("/api/v1/platform-connections/slack/app/authorize"))
+                .andExpect(status().isUnauthorized());
+        MvcResult authorization = mvc.perform(post("/api/v1/platform-connections/slack/app/authorize")
+                        .with(jwt().jwt(token -> token.subject(owner.toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.authorizationUrl").isNotEmpty())
+                .andReturn();
+        String url = com.jayway.jsonpath.JsonPath.read(
+                authorization.getResponse().getContentAsString(), "$.authorizationUrl");
+        String state = query(url, "state");
+
+        doReturn(new ConnectedWorkspace("T-app", "App Workspace", "U-app", "xoxb-app-token"))
+                .when(slack).exchange("app-code");
+        MvcResult callback = mvc.perform(get("/api/v1/platform-connections/slack/callback")
+                        .param("code", "app-code").param("state", state))
+                .andExpect(status().isFound()).andReturn();
+        assertThat(callback.getResponse().getHeader("Location"))
+                .startsWith("pickip://platform/callback?provider=slack&connectionId=");
+    }
+
+    @Test
     void deniedWebAuthorizationReturnsToWebAndCannotBeReplayed() throws Exception {
         Long owner = createUser();
         MvcResult authorization = mvc.perform(post("/api/v1/platform-connections/slack/web/authorize")
