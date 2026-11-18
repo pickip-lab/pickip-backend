@@ -28,6 +28,8 @@ Slack 앱의 OAuth & Permissions에서 서버 callback 주소를 Redirect URL로
 
 웹에서는 Bearer 토큰으로 `POST /api/v1/platform-connections/{provider}/web/authorize`를 호출한 뒤, 응답의 `authorizationUrl`로 이동합니다. 서버는 요청마다 앱 또는 웹 반환 주소를 state와 함께 저장합니다. OAuth callback이 완료되면 해당 주소로 `provider`와 `connectionId`를 전달합니다. 반환 주소는 서버 설정에서만 선택하며 요청에서 임의 URL을 받지 않습니다.
 
+모바일 앱은 Bearer 토큰으로 `POST /api/v1/platform-connections/{provider}/app/authorize`를 호출하고 응답의 `authorizationUrl`을 시스템 인증 브라우저에서 엽니다. 브라우저 요청에 Bearer 헤더를 전달할 필요가 없으며, 완료 시 설정된 `PLATFORM_APP_REDIRECT_URI`로 돌아옵니다. 앱은 반환된 ID를 신뢰해 연결 완료로 처리하지 않고 연결 목록을 다시 조회합니다.
+
 사용자가 플랫폼 권한 요청을 취소하면 유효한 state를 한 번 사용 처리하고 앱 또는 웹 반환 주소에 `provider`와 `error=authorization_denied`를 전달합니다. 실패한 state로 다시 연결을 완료할 수 없습니다.
 
 서버는 일회용 `state`를 짧은 DB 트랜잭션에서 선점하고 Slack API를 호출합니다. 제공자 오류가 발생하면 같은 `state`를 재사용하지 않고 연결 절차를 새로 시작합니다. 첫 Workspace 연결이 동시에 들어와도 Workspace ID를 기준으로 설치 생성 작업을 직렬화합니다.
@@ -40,6 +42,7 @@ Slack 앱의 OAuth & Permissions에서 서버 callback 주소를 Redirect URL로
 |---|---|---|---|
 | `GET` | `/api/v1/platform-connections/slack/authorize` | Bearer | Slack 설치 시작 |
 | `POST` | `/api/v1/platform-connections/{provider}/web/authorize` | Bearer | 웹에서 설치 시작. `authorizationUrl` 반환 |
+| `POST` | `/api/v1/platform-connections/{provider}/app/authorize` | Bearer | 모바일 앱에서 설치 시작. `authorizationUrl` 반환 |
 | `GET` | `/api/v1/platform-connections/slack/callback` | Public + state | Slack OAuth callback |
 | `GET` | `/api/v1/platform-connections` | Bearer | 내 연결 목록 |
 | `DELETE` | `/api/v1/platform-connections/{id}` | Bearer | 내 연결 해제 |
