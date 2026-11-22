@@ -5,7 +5,13 @@
 ## 최초 배포
 
 1. VM의 고정 외부 IP를 가리키는 도메인 DNS를 준비하고, 웹 접근용 방화벽에서 80·443을 공개합니다. `5432`와 `8080`을 외부에 열지 않습니다. 임시 테스트 주소로 `api.<IPv4의 점을 하이픈으로 바꾼 값>.sslip.io`를 사용할 수 있습니다. 이 주소는 IP를 바꾸면 함께 바뀌므로 운영 도메인으로 사용하지 않습니다.
-2. 소스를 VM의 `~/pickip-backend`에 배치합니다. 비공개 저장소라면 로컬에서 `git archive HEAD | gzip > pickip-backend.tar.gz`로 비밀값 없는 소스 묶음을 만들고, `gcloud compute scp`로 전송한 뒤 VM에서 압축을 풉니다.
+2. 소스를 VM의 `~/pickip-backend`에 배치합니다. 비공개 저장소라면 로컬에서 `git archive HEAD | gzip > pickip-backend.tar.gz`로 비밀값 없는 소스 묶음을 만들고, 아래처럼 IAP 경유로 전송한 뒤 VM에서 압축을 풉니다.
+
+   ```sh
+   gcloud compute scp pickip-backend.tar.gz pickip-api-1:~/ \
+     --project=pickip-prod-2026 --zone=asia-northeast3-c --tunnel-through-iap
+   ```
+
 3. `cp deploy/gcp/env.example deploy/gcp/.env`로 환경 파일을 만들고 `chmod 600 deploy/gcp/.env`를 적용합니다. `API_HOST`와 임의 생성한 DB 비밀번호를 넣습니다. `JWT_SECRET`과 `PLATFORM_CREDENTIAL_KEY`는 각각 별도의 `openssl rand -base64 32` 결과로 설정합니다. `PLATFORM_CREDENTIAL_KEY`는 정확히 32바이트를 Base64로 인코딩한 값이어야 합니다. 파일을 Git에 올리지 않습니다.
 4. 저장소 루트에서 `sudo docker compose --env-file deploy/gcp/.env -f deploy/gcp/compose.yaml up -d --build`를 실행합니다. 처음에는 이미지 빌드와 HTTPS 인증서 발급으로 시간이 걸릴 수 있습니다.
 5. `sudo docker compose --env-file deploy/gcp/.env -f deploy/gcp/compose.yaml ps`와 `https://<API_HOST>/actuator/health`의 `{"status":"UP"}`를 확인합니다.
@@ -13,6 +19,23 @@
 카카오 로그인은 `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`을 실제 값으로 바꾸고 카카오디벨로퍼스에 `https://<API_HOST>/api/v1/auth/oauth/kakao/callback`을 등록해야 동작합니다. Slack도 실제 앱 자격 증명과 같은 호스트의 `/api/v1/platform-connections/slack/callback` 등록이 필요합니다. 두 연동을 준비하기 전의 `unconfigured` 값은 상태 검사와 기본 배포 확인용입니다.
 
 웹을 공개할 때는 `WEB_ORIGIN`, `WEB_REDIRECT_URI`, `PLATFORM_WEB_REDIRECT_URI`를 실제 HTTPS 주소로 바꾸고 API를 다시 생성합니다. 기본 `.invalid` 주소는 웹 로그인과 연결을 의도적으로 사용 불가능하게 둡니다.
+
+## 관리 접속과 방화벽
+
+Google Cloud 기본 VPC는 SSH 22번과 RDP 3389번 포트를 인터넷 전체에 허용할 수 있습니다. PICKIP 프로젝트에서는 SSH를 IAP 주소 범위에서만 허용하고, Linux VM에 필요 없는 RDP 규칙을 비활성화했습니다. 새 프로젝트에서 재현할 때는 먼저 IAP 접속을 검증한 후 규칙을 바꿉니다. 아래 `default-allow-*` 규칙은 **default VPC 전체**에 적용되므로, 같은 네트워크에 다른 VM이 있다면 영향 범위를 먼저 확인합니다.
+
+```sh
+gcloud compute ssh pickip-api-1 \
+  --project=pickip-prod-2026 --zone=asia-northeast3-c \
+  --tunnel-through-iap --command='id -un'
+
+gcloud compute firewall-rules update default-allow-ssh \
+  --project=pickip-prod-2026 --source-ranges=35.235.240.0/20
+gcloud compute firewall-rules update default-allow-rdp \
+  --project=pickip-prod-2026 --disabled
+```
+
+이후 `gcloud compute ssh`와 `gcloud compute scp`에는 항상 `--tunnel-through-iap`를 사용합니다. SSH 제한 후에도 IAP 접속과 공개 HTTPS 상태 검사가 성공하는지 확인합니다.
 
 ## 운영과 이전
 
