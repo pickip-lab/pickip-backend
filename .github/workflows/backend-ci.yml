@@ -1,4 +1,4 @@
-name: Backend CI
+name: Backend CI/CD
 
 on:
   pull_request:
@@ -20,3 +20,44 @@ jobs:
         run: ./gradlew clean test
       - name: Build deployment image
         run: docker build --tag pickip-backend:ci .
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'pickip-lab/pickip-backend'
+    needs: test
+    runs-on: ubuntu-24.04
+    environment: production
+    concurrency:
+      group: pickip-backend-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: pickip-prod-2026
+          workload_identity_provider: projects/355266804429/locations/global/workloadIdentityPools/pickip-github/providers/backend-main
+          service_account: pickip-deployer@pickip-prod-2026.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Upload tested source through IAP
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git archive --format=tar HEAD | gzip > "${RUNNER_TEMP}/pickip-backend-${RELEASE_SHA}.tar.gz"
+          gcloud compute scp \
+            "${RUNNER_TEMP}/pickip-backend-${RELEASE_SHA}.tar.gz" \
+            deploy/gcp/activate-release.sh \
+            deployer@pickip-api-1:~/ \
+            --project=pickip-prod-2026 --zone=asia-northeast3-c \
+            --tunnel-through-iap --ssh-key-expire-after=30m --quiet
+      - name: Activate and verify release
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          gcloud compute ssh deployer@pickip-api-1 \
+            --project=pickip-prod-2026 --zone=asia-northeast3-c \
+            --tunnel-through-iap --ssh-key-expire-after=30m --quiet \
+            --command="sudo bash ~/activate-release.sh '${RELEASE_SHA}' ~/pickip-backend-${RELEASE_SHA}.tar.gz"

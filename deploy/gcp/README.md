@@ -1,45 +1,27 @@
-# Google Cloud VM 배포
+# Google Cloud 백엔드 배포
 
-`deploy/gcp/compose.yaml`은 단일 VM용 구성입니다. PostgreSQL, API, 웹 컨테이너는 호스트에 포트를 게시하지 않고, Caddy만 80·443 포트로 공개합니다. 웹의 `/api/*`는 같은 출처에서 API로 전달합니다. `postgres_data`와 `caddy_data` 볼륨은 컨테이너를 다시 만들어도 유지됩니다.
+웹은 Vercel의 `pickip-lab/pickip-web` `main`에서 자동 배포합니다. 백엔드는 이 저장소의 `main`에 반영된 커밋을 GitHub Actions에서 테스트한 뒤 Google Cloud VM `pickip-api-1`로 배포합니다. PostgreSQL과 API, Caddy는 VM의 Compose 프로젝트 `gcp`에서 실행합니다. `gcp_postgres_data`와 `gcp_caddy_data` 볼륨은 배포 사이에 유지됩니다.
 
-## 최초 배포
+운영 주소는 웹 `https://pickip-web.vercel.app`, API `https://api.34-64-170-32.sslip.io`입니다. 웹의 `/api/*`는 Vercel에서 API 주소로 전달합니다. VM의 80·443만 공개하고, SSH는 IAP로만 접속합니다. DB 5432와 API 8080은 공개하지 않습니다.
 
-1. VM의 고정 외부 IP를 가리키는 API와 웹 도메인 DNS를 준비하고, 웹 접근용 방화벽에서 80·443을 공개합니다. `5432`와 `8080`을 외부에 열지 않습니다. 임시 테스트 주소로 `api.<IPv4의 점을 하이픈으로 바꾼 값>.sslip.io`와 `app.<같은 값>.sslip.io`를 사용할 수 있습니다. 이 주소는 IP를 바꾸면 함께 바뀌므로 운영 도메인으로 사용하지 않습니다.
-2. 백엔드 소스를 VM의 `~/pickip-backend`, 웹 소스를 `~/pickip-web`에 나란히 배치합니다. 비공개 저장소라면 각각 `git archive HEAD | gzip`으로 비밀값 없는 소스 묶음을 만들고, 아래처럼 IAP 경유로 전송한 뒤 VM에서 압축을 풉니다. Compose의 웹 빌드 경로는 이 디렉터리 구조를 사용합니다.
+## 최초 준비
 
-   ```sh
-   gcloud compute scp pickip-backend.tar.gz pickip-web.tar.gz pickip-api-1:~/ \
-     --project=pickip-prod-2026 --zone=asia-northeast3-c --tunnel-through-iap
-   ```
+1. VM에 Docker와 Compose를 설치하고, IAP SSH 접속을 확인합니다. Google Cloud 프로젝트는 `pickip-prod-2026`, 영역은 `asia-northeast3-c`입니다.
+2. VM에 `/srv/pickip/shared/deploy.env`를 root 소유, 권한 `600`으로 만듭니다. [예시](env.example)의 모든 항목을 채웁니다. `API_HOST`와 `WEB_HOST`는 스킴 없이 각각 `api.34-64-170-32.sslip.io`, `pickip-web.vercel.app`로 지정합니다. `POSTGRES_PASSWORD`, `JWT_SECRET`, `PLATFORM_CREDENTIAL_KEY`는 각각 별도의 난수로 만듭니다. `PLATFORM_CREDENTIAL_KEY`는 정확히 32바이트를 Base64로 인코딩합니다. 실제 값은 GitHub에 올리지 않습니다.
+3. Kakao Developers에 `https://<API_HOST>/api/v1/auth/oauth/kakao/callback`을 등록하고 실제 `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`을 설정합니다. Slack 연결 시에도 실제 앱 자격 증명과 `https://<API_HOST>/api/v1/platform-connections/slack/callback` 등록이 필요합니다.
+4. Google Cloud Workload Identity Pool `pickip-github`, OIDC provider `backend-main`, 서비스 계정 `pickip-deployer@pickip-prod-2026.iam.gserviceaccount.com`을 만듭니다. Provider는 GitHub Actions 발급자를 신뢰하되 `pickip-lab/pickip-backend`의 `main` push만 허용합니다. 서비스 계정에는 VM SSH 메타데이터를 갱신하고 IAP 포트 22로 접속하는 데 필요한 권한만 부여합니다. VM에 서비스 계정이 연결되어 있다면 그 계정에 대한 `iam.serviceAccounts.actAs`도 필요합니다. GitHub에는 장기 보관 서비스 계정 키를 저장하지 않습니다.
+5. 기존 수동 배포에서 이전한다면 `/srv/pickip/current`를 이전 백엔드 소스 경로로 연결합니다. 첫 자동 배포가 실패할 때 이전 Compose 구성으로 되돌리는 데 사용합니다.
 
-3. `cp deploy/gcp/env.example deploy/gcp/.env`로 환경 파일을 만들고 `chmod 600 deploy/gcp/.env`를 적용합니다. `API_HOST`, `WEB_HOST`와 임의 생성한 DB 비밀번호를 넣습니다. `JWT_SECRET`과 `PLATFORM_CREDENTIAL_KEY`는 각각 별도의 `openssl rand -base64 32` 결과로 설정합니다. `PLATFORM_CREDENTIAL_KEY`는 정확히 32바이트를 Base64로 인코딩한 값이어야 합니다. 파일을 Git에 올리지 않습니다.
-4. 저장소 루트에서 `sudo docker compose --env-file deploy/gcp/.env -f deploy/gcp/compose.yaml up -d --build`를 실행합니다. 처음에는 이미지 빌드와 HTTPS 인증서 발급으로 시간이 걸릴 수 있습니다.
-5. `sudo docker compose --env-file deploy/gcp/.env -f deploy/gcp/compose.yaml ps`, `https://<API_HOST>/actuator/health`의 `{"status":"UP"}`, `https://<WEB_HOST>/`의 웹 화면을 확인합니다.
+## 자동 배포
 
-카카오 로그인은 `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`을 실제 값으로 바꾸고 카카오디벨로퍼스에 `https://<API_HOST>/api/v1/auth/oauth/kakao/callback`을 등록해야 동작합니다. Slack도 실제 앱 자격 증명과 같은 호스트의 `/api/v1/platform-connections/slack/callback` 등록이 필요합니다. 두 연동을 준비하기 전의 `unconfigured` 값은 상태 검사와 기본 배포 확인용입니다.
+[`backend-ci.yml`](../../.github/workflows/backend-ci.yml)은 PR에서 테스트와 Docker 이미지 빌드를 실행합니다. `main` push에서는 같은 검사를 통과한 뒤 GitHub OIDC로 Google Cloud 자격을 얻고, 소스 아카이브와 [`activate-release.sh`](activate-release.sh)를 IAP를 통해 VM에 전송합니다. 릴리스는 `/srv/pickip/releases/<커밋 SHA>`에 풀고 `gcp` Compose 프로젝트를 갱신합니다. API 상태 검사가 성공하면 `/srv/pickip/current`를 새 릴리스로 바꿉니다. 실패하면 이전 Compose 구성으로 되돌립니다.
 
-Compose는 `WEB_HOST`로부터 `WEB_ORIGIN`, `WEB_REDIRECT_URI`, `PLATFORM_WEB_REDIRECT_URI`를 생성합니다. 웹 호스트를 바꾸면 API를 다시 생성하고, 브라우저에서 로그인 및 쿠키 복구 흐름을 검증합니다.
+웹은 `pickip-web` 저장소의 Git 연동으로 배포되며, PR에는 미리보기 배포가 생성됩니다. 웹 주소가 바뀌면 VM의 `WEB_HOST`를 새 호스트로 바꾸고 API를 재시작한 뒤 카카오 로그인과 쿠키 복구를 다시 확인합니다.
 
-## 관리 접속과 방화벽
+## 운영
 
-Google Cloud 기본 VPC는 SSH 22번과 RDP 3389번 포트를 인터넷 전체에 허용할 수 있습니다. PICKIP 프로젝트에서는 SSH를 IAP 주소 범위에서만 허용하고, Linux VM에 필요 없는 RDP 규칙을 비활성화했습니다. 새 프로젝트에서 재현할 때는 먼저 IAP 접속을 검증한 후 규칙을 바꿉니다. 아래 `default-allow-*` 규칙은 **default VPC 전체**에 적용되므로, 같은 네트워크에 다른 VM이 있다면 영향 범위를 먼저 확인합니다.
-
-```sh
-gcloud compute ssh pickip-api-1 \
-  --project=pickip-prod-2026 --zone=asia-northeast3-c \
-  --tunnel-through-iap --command='id -un'
-
-gcloud compute firewall-rules update default-allow-ssh \
-  --project=pickip-prod-2026 --source-ranges=35.235.240.0/20
-gcloud compute firewall-rules update default-allow-rdp \
-  --project=pickip-prod-2026 --disabled
-```
-
-이후 `gcloud compute ssh`와 `gcloud compute scp`에는 항상 `--tunnel-through-iap`를 사용합니다. SSH 제한 후에도 IAP 접속과 공개 HTTPS 상태 검사가 성공하는지 확인합니다.
-
-## 운영과 이전
-
-- API 로그: `sudo docker compose --env-file deploy/gcp/.env -f deploy/gcp/compose.yaml logs --tail=100 api`
-- 갱신: 새 소스를 배치한 후 같은 `up -d --build` 명령을 실행합니다. DB 볼륨은 유지됩니다.
-- DB 논리 백업: `sudo docker compose --env-file deploy/gcp/.env -f deploy/gcp/compose.yaml exec -T db pg_dump -U pickip -Fc pickip > pickip-$(date +%F).dump`. 백업 파일은 VM 밖의 별도 저장소에 복사하고 복원 연습을 합니다. VM의 디스크 스냅샷만으로 데이터베이스 백업을 대신하지 않습니다.
-- AWS로 이전할 때는 PostgreSQL 덤프를 새 DB에 복원하고, 기존 `PLATFORM_CREDENTIAL_KEY`를 안전하게 옮긴 뒤 OAuth 리다이렉트 URI와 DNS를 새 주소에 맞게 변경합니다. 서비스 정지 시간을 줄이려면 쓰기 중단과 최종 덤프 시점을 정해야 합니다.
+- 상태 확인: `https://<API_HOST>/actuator/health`에서 `{"status":"UP"}`를 확인합니다.
+- API 로그: `sudo docker compose --project-name gcp --env-file /srv/pickip/shared/deploy.env -f /srv/pickip/current/deploy/gcp/compose.yaml logs --tail=100 api`
+- DB 백업: `sudo docker compose --project-name gcp --env-file /srv/pickip/shared/deploy.env -f /srv/pickip/current/deploy/gcp/compose.yaml exec -T db pg_dump -U pickip -Fc pickip > pickip-$(date +%F).dump`. 백업을 VM 밖으로 복사하고 복원도 연습합니다.
+- 수동 복구: 정상 동작했던 릴리스의 Compose 파일로 `up -d --build --remove-orphans`를 실행하고 `/srv/pickip/current`를 그 릴리스로 연결합니다. Flyway DB 변경은 애플리케이션 되돌리기만으로 되돌아가지 않으므로, 호환되지 않는 마이그레이션에는 별도 복구 계획이 필요합니다.
+- AWS 이전: PostgreSQL 덤프와 `PLATFORM_CREDENTIAL_KEY`를 안전하게 옮기고, DNS와 OAuth 리다이렉트 URI를 새 주소로 변경합니다. 최종 덤프 전에 쓰기를 중단합니다.

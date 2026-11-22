@@ -42,23 +42,16 @@ services:
       SLACK_SIGNING_SECRET: ${SLACK_SIGNING_SECRET:?Set SLACK_SIGNING_SECRET in the deployment env file}
       SLACK_REDIRECT_URI: https://${API_HOST:?Set API_HOST in the deployment env file}/api/v1/platform-connections/slack/callback
 
-  web:
-    build:
-      context: ../../../pickip-web
-    restart: unless-stopped
-
   proxy:
     image: caddy:2-alpine
     restart: unless-stopped
     depends_on:
       - api
-      - web
     ports:
       - "80:80"
       - "443:443"
     environment:
       API_HOST: ${API_HOST:?Set API_HOST in the deployment env file}
-      WEB_HOST: ${WEB_HOST:?Set WEB_HOST in the deployment env file}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
