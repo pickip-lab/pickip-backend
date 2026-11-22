@@ -104,6 +104,7 @@ Docker Desktop이 실행된 상태에서 테스트합니다.
 
 ## Documentation
 
+- [백엔드 배포 및 카카오 콜백 설정](docs/deployment/README.md)
 - [인증 설정 및 API 사용 방법](docs/authentication/README.md)
 - [Slack 플랫폼 연결 설정 및 API](docs/platform-connection/README.md)
 - [Discord 서버 연결 설정 및 API](docs/discord-connection/README.md)

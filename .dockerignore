@@ -1,0 +1,11 @@
+.git
+.gradle
+build
+.env
+.env.*
+.idea
+.vscode
+*.iml
+*.log
+docs
+http
