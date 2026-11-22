@@ -1,0 +1,63 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pickip
+      POSTGRES_USER: pickip
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the deployment env file}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ../..
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/pickip
+      SPRING_DATASOURCE_USERNAME: pickip
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the deployment env file}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the deployment env file}
+      PLATFORM_CREDENTIAL_KEY: ${PLATFORM_CREDENTIAL_KEY:?Set PLATFORM_CREDENTIAL_KEY in the deployment env file}
+      KAKAO_CLIENT_ID: ${KAKAO_CLIENT_ID:?Set KAKAO_CLIENT_ID in the deployment env file}
+      KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:?Set KAKAO_CLIENT_SECRET in the deployment env file}
+      KAKAO_REDIRECT_URI: https://${API_HOST:?Set API_HOST in the deployment env file}/api/v1/auth/oauth/kakao/callback
+      APP_REDIRECT_URI: pickip://auth/callback
+      WEB_ORIGIN: ${WEB_ORIGIN:-https://pickip.invalid}
+      WEB_REDIRECT_URI: ${WEB_REDIRECT_URI:-https://pickip.invalid/auth/callback}
+      WEB_REFRESH_COOKIE_SECURE: "true"
+      PLATFORM_APP_REDIRECT_URI: pickip://platform/callback
+      PLATFORM_WEB_REDIRECT_URI: ${PLATFORM_WEB_REDIRECT_URI:-https://pickip.invalid/connections/callback}
+      SLACK_CLIENT_ID: ${SLACK_CLIENT_ID:?Set SLACK_CLIENT_ID in the deployment env file}
+      SLACK_CLIENT_SECRET: ${SLACK_CLIENT_SECRET:?Set SLACK_CLIENT_SECRET in the deployment env file}
+      SLACK_SIGNING_SECRET: ${SLACK_SIGNING_SECRET:?Set SLACK_SIGNING_SECRET in the deployment env file}
+      SLACK_REDIRECT_URI: https://${API_HOST:?Set API_HOST in the deployment env file}/api/v1/platform-connections/slack/callback
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_HOST: ${API_HOST:?Set API_HOST in the deployment env file}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:
