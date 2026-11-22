@@ -1,24 +1,24 @@
 # Google Cloud VM 배포
 
-`deploy/gcp/compose.yaml`은 단일 VM용 구성입니다. PostgreSQL과 API 컨테이너는 호스트에 포트를 게시하지 않고, Caddy만 80·443 포트로 공개합니다. `postgres_data`와 `caddy_data` 볼륨은 컨테이너를 다시 만들어도 유지됩니다.
+`deploy/gcp/compose.yaml`은 단일 VM용 구성입니다. PostgreSQL, API, 웹 컨테이너는 호스트에 포트를 게시하지 않고, Caddy만 80·443 포트로 공개합니다. 웹의 `/api/*`는 같은 출처에서 API로 전달합니다. `postgres_data`와 `caddy_data` 볼륨은 컨테이너를 다시 만들어도 유지됩니다.
 
 ## 최초 배포
 
-1. VM의 고정 외부 IP를 가리키는 도메인 DNS를 준비하고, 웹 접근용 방화벽에서 80·443을 공개합니다. `5432`와 `8080`을 외부에 열지 않습니다. 임시 테스트 주소로 `api.<IPv4의 점을 하이픈으로 바꾼 값>.sslip.io`를 사용할 수 있습니다. 이 주소는 IP를 바꾸면 함께 바뀌므로 운영 도메인으로 사용하지 않습니다.
-2. 소스를 VM의 `~/pickip-backend`에 배치합니다. 비공개 저장소라면 로컬에서 `git archive HEAD | gzip > pickip-backend.tar.gz`로 비밀값 없는 소스 묶음을 만들고, 아래처럼 IAP 경유로 전송한 뒤 VM에서 압축을 풉니다.
+1. VM의 고정 외부 IP를 가리키는 API와 웹 도메인 DNS를 준비하고, 웹 접근용 방화벽에서 80·443을 공개합니다. `5432`와 `8080`을 외부에 열지 않습니다. 임시 테스트 주소로 `api.<IPv4의 점을 하이픈으로 바꾼 값>.sslip.io`와 `app.<같은 값>.sslip.io`를 사용할 수 있습니다. 이 주소는 IP를 바꾸면 함께 바뀌므로 운영 도메인으로 사용하지 않습니다.
+2. 백엔드 소스를 VM의 `~/pickip-backend`, 웹 소스를 `~/pickip-web`에 나란히 배치합니다. 비공개 저장소라면 각각 `git archive HEAD | gzip`으로 비밀값 없는 소스 묶음을 만들고, 아래처럼 IAP 경유로 전송한 뒤 VM에서 압축을 풉니다. Compose의 웹 빌드 경로는 이 디렉터리 구조를 사용합니다.
 
    ```sh
-   gcloud compute scp pickip-backend.tar.gz pickip-api-1:~/ \
+   gcloud compute scp pickip-backend.tar.gz pickip-web.tar.gz pickip-api-1:~/ \
      --project=pickip-prod-2026 --zone=asia-northeast3-c --tunnel-through-iap
    ```
 
-3. `cp deploy/gcp/env.example deploy/gcp/.env`로 환경 파일을 만들고 `chmod 600 deploy/gcp/.env`를 적용합니다. `API_HOST`와 임의 생성한 DB 비밀번호를 넣습니다. `JWT_SECRET`과 `PLATFORM_CREDENTIAL_KEY`는 각각 별도의 `openssl rand -base64 32` 결과로 설정합니다. `PLATFORM_CREDENTIAL_KEY`는 정확히 32바이트를 Base64로 인코딩한 값이어야 합니다. 파일을 Git에 올리지 않습니다.
+3. `cp deploy/gcp/env.example deploy/gcp/.env`로 환경 파일을 만들고 `chmod 600 deploy/gcp/.env`를 적용합니다. `API_HOST`, `WEB_HOST`와 임의 생성한 DB 비밀번호를 넣습니다. `JWT_SECRET`과 `PLATFORM_CREDENTIAL_KEY`는 각각 별도의 `openssl rand -base64 32` 결과로 설정합니다. `PLATFORM_CREDENTIAL_KEY`는 정확히 32바이트를 Base64로 인코딩한 값이어야 합니다. 파일을 Git에 올리지 않습니다.
 4. 저장소 루트에서 `sudo docker compose --env-file deploy/gcp/.env -f deploy/gcp/compose.yaml up -d --build`를 실행합니다. 처음에는 이미지 빌드와 HTTPS 인증서 발급으로 시간이 걸릴 수 있습니다.
-5. `sudo docker compose --env-file deploy/gcp/.env -f deploy/gcp/compose.yaml ps`와 `https://<API_HOST>/actuator/health`의 `{"status":"UP"}`를 확인합니다.
+5. `sudo docker compose --env-file deploy/gcp/.env -f deploy/gcp/compose.yaml ps`, `https://<API_HOST>/actuator/health`의 `{"status":"UP"}`, `https://<WEB_HOST>/`의 웹 화면을 확인합니다.
 
 카카오 로그인은 `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`을 실제 값으로 바꾸고 카카오디벨로퍼스에 `https://<API_HOST>/api/v1/auth/oauth/kakao/callback`을 등록해야 동작합니다. Slack도 실제 앱 자격 증명과 같은 호스트의 `/api/v1/platform-connections/slack/callback` 등록이 필요합니다. 두 연동을 준비하기 전의 `unconfigured` 값은 상태 검사와 기본 배포 확인용입니다.
 
-웹을 공개할 때는 `WEB_ORIGIN`, `WEB_REDIRECT_URI`, `PLATFORM_WEB_REDIRECT_URI`를 실제 HTTPS 주소로 바꾸고 API를 다시 생성합니다. 기본 `.invalid` 주소는 웹 로그인과 연결을 의도적으로 사용 불가능하게 둡니다.
+Compose는 `WEB_HOST`로부터 `WEB_ORIGIN`, `WEB_REDIRECT_URI`, `PLATFORM_WEB_REDIRECT_URI`를 생성합니다. 웹 호스트를 바꾸면 API를 다시 생성하고, 브라우저에서 로그인 및 쿠키 복구 흐름을 검증합니다.
 
 ## 관리 접속과 방화벽
 
