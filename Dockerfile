@@ -13,5 +13,6 @@ WORKDIR /app
 COPY --from=build --chown=pickip:pickip /workspace/build/libs/*.jar /app/pickip.jar
 USER pickip
 
+ENV SPRING_PROFILES_ACTIVE=prod
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/app/pickip.jar"]
