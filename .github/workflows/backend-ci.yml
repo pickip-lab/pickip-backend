@@ -18,3 +18,5 @@ jobs:
           java-version: '21'
       - name: Test backend
         run: ./gradlew clean test
+      - name: Build deployment image
+        run: docker build --tag pickip-backend:ci .
