@@ -32,7 +32,9 @@ docker compose --project-name gcp --env-file "$env_file" -f deploy/gcp/compose.y
 
 api_host=$(sed -n 's/^API_HOST=//p' "$env_file" | tail -n 1)
 test -n "$api_host" || { echo 'API_HOST is missing' >&2; exit 1; }
-curl --fail --silent --show-error --retry 12 --retry-delay 5 --retry-connrefused \
+# Caddy may accept TCP before its TLS certificate is ready; retry handshake failures too.
+curl --fail --silent --show-error --retry 18 --retry-delay 5 --retry-all-errors \
+  --connect-timeout 5 --max-time 10 \
   --resolve "$api_host:443:127.0.0.1" "https://$api_host/actuator/health" >/dev/null
 
 ln -sfn "$release_dir" "$root/current"
