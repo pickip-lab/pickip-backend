@@ -9,3 +9,7 @@ build
 *.log
 docs
 http
+**/.env
+**/.env.*
+*.dump
+*.tar.gz
