@@ -69,7 +69,7 @@ Access Token과 Refresh Token은 앱 callback URI에 포함하지 않습니다.
 
 ## 웹 로그인
 
-웹도 Kakao OAuth와 PKCE를 사용합니다. `authorize` 요청의 `appRedirectUri`에는 정확히 등록된 `WEB_REDIRECT_URI`를 전달합니다. callback으로 받은 일회용 `code`와 PKCE verifier를 `POST /api/v1/auth/web/exchange`에 보내면 Access Token은 응답 본문에, Refresh Token은 `HttpOnly; SameSite=Strict` 쿠키에 들어갑니다. 웹은 Access Token을 메모리에만 보관하고 페이지를 다시 열면 `POST /api/v1/auth/web/refresh`로 갱신합니다. 로그아웃은 `POST /api/v1/auth/web/logout`입니다.
+웹도 Kakao OAuth와 PKCE를 사용합니다. `authorize` 요청의 `appRedirectUri`에는 정확히 등록된 `WEB_REDIRECT_URI`를 전달합니다. callback에는 일회용 `code`와 로그인 요청에 저장된 공개 값 `codeChallenge`가 포함됩니다. 웹은 이 challenge에 대응하는 verifier를 찾아 `POST /api/v1/auth/web/exchange`로 교환합니다. Access Token은 응답 본문에, Refresh Token은 `HttpOnly; SameSite=Strict` 쿠키에 들어갑니다. 웹은 Access Token을 메모리에만 보관하고 페이지를 다시 열면 `POST /api/v1/auth/web/refresh`로 갱신합니다. 로그아웃은 `POST /api/v1/auth/web/logout`입니다.
 
 웹 인증 POST 요청은 `WEB_ORIGIN`과 일치하는 `Origin` 헤더만 허용합니다. 쿠키의 경로는 `/api/v1/auth/web`이며 응답은 `Cache-Control: no-store`입니다. 로컬 개발에서는 Vite의 `/api` 프록시로 같은 출처 요청을 만들고, 운영에서는 HTTPS와 같은 출처의 리버스 프록시를 설정합니다. `WEB_REDIRECT_URI`와 `WEB_ORIGIN`은 운영 웹 주소로 함께 변경해야 합니다.
 

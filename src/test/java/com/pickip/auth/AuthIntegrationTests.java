@@ -95,6 +95,7 @@ class AuthIntegrationTests {
         String appLocation = callbackResult.getResponse().getHeader("Location");
         assertThat(appLocation).startsWith(APP_REDIRECT_URI + "?code=");
         assertThat(appLocation).doesNotContain("accessToken", "refreshToken");
+        assertThat(queryParameter(appLocation, "codeChallenge")).isEqualTo(codeChallenge);
         String exchangeCode = queryParameter(appLocation, "code");
 
         MvcResult exchangeResult = mockMvc.perform(post("/api/v1/auth/oauth/exchange")
@@ -162,6 +163,42 @@ class AuthIntegrationTests {
                         .param("codeChallenge", pkceChallenge(CODE_VERIFIER)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_APP_REDIRECT_URI"));
+    }
+
+    @Test
+    void firstWebLoginReturnsChallengeForTheMatchingVerifierWithoutOptionalProfile() throws Exception {
+        doReturn(new SocialProfile("new-kakao-user", null, null, null))
+                .when(kakaoOAuthClient).fetchProfile("new-user-code");
+        String challenge = pkceChallenge(CODE_VERIFIER);
+        MvcResult authorize = mockMvc.perform(get("/api/v1/auth/oauth/kakao/authorize")
+                        .param("appRedirectUri", WEB_REDIRECT_URI)
+                        .param("codeChallenge", challenge))
+                .andExpect(status().isFound()).andReturn();
+        String state = queryParameter(authorize.getResponse().getHeader("Location"), "state");
+        MvcResult callback = mockMvc.perform(get("/api/v1/auth/oauth/kakao/callback")
+                        .param("code", "new-user-code").param("state", state))
+                .andExpect(status().isFound()).andReturn();
+        String location = callback.getResponse().getHeader("Location");
+        assertThat(location).startsWith(WEB_REDIRECT_URI + "?code=");
+        assertThat(queryParameter(location, "codeChallenge")).isEqualTo(challenge);
+        assertThat(location).doesNotContain(CODE_VERIFIER, "accessToken", "refreshToken");
+        String code = queryParameter(location, "code");
+
+        mockMvc.perform(post("/api/v1/auth/web/exchange")
+                        .header("Origin", WEB_ORIGIN).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"%s\",\"codeVerifier\":\"%s\"}".formatted(code, "x".repeat(43))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_EXCHANGE_CODE"));
+        MvcResult exchange = mockMvc.perform(post("/api/v1/auth/web/exchange")
+                        .header("Origin", WEB_ORIGIN).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"%s\",\"codeVerifier\":\"%s\"}".formatted(code, CODE_VERIFIER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isString())
+                .andExpect(jsonPath("$.refreshToken").doesNotExist()).andReturn();
+        String accessToken = JsonPath.read(exchange.getResponse().getContentAsString(), "$.accessToken");
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk());
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM users", Integer.class)).isEqualTo(1);
     }
 
     @Test
