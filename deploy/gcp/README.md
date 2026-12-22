@@ -18,6 +18,14 @@
 
 웹은 `pickip-web` 저장소의 Git 연동으로 배포되며, PR에는 미리보기 배포가 생성됩니다. 웹 주소가 바뀌면 VM의 `WEB_HOST`를 새 호스트로 바꾸고 API를 재시작한 뒤 카카오 로그인과 쿠키 복구를 다시 확인합니다.
 
+## Discord 운영 연동
+
+1. [Discord 앱 설정](../../docs/discord-connection/README.md)에 따라 애플리케이션을 구성하고 OAuth2 Redirects에 `https://<API_HOST>/api/v1/platform-connections/discord/callback`을 등록합니다.
+2. VM의 `/srv/pickip/shared/deploy.env`에 `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_BOT_TOKEN`을 설정합니다. Gateway까지 활성화할 때 `DISCORD_ENABLED=true`, `DISCORD_GATEWAY_ENABLED=true`로 지정합니다. 기존 환경에는 기본값 `false`가 적용됩니다.
+3. 운영 배포와 헬스 확인 후 테스트 Guild를 연결하고, Discord에서 등록한 Reaction Rule의 이모지를 눌러 PICKIP 보관함에 메시지가 생성되는지 확인합니다.
+
+Gateway는 현재 단일 API 인스턴스에서 실행합니다. 재연결과 이벤트 대기열에 관한 제한은 [Discord 운영 상태](../../docs/discord-connection/README.md#gateway-운영-상태와-재시도)에서 확인할 수 있습니다.
+
 ## 운영
 
 - 상태 확인: `https://<API_HOST>/actuator/health`에서 `{"status":"UP"}`를 확인합니다.
