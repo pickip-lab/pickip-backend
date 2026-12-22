@@ -41,6 +41,15 @@ services:
       SLACK_CLIENT_SECRET: ${SLACK_CLIENT_SECRET:?Set SLACK_CLIENT_SECRET in the deployment env file}
       SLACK_SIGNING_SECRET: ${SLACK_SIGNING_SECRET:?Set SLACK_SIGNING_SECRET in the deployment env file}
       SLACK_REDIRECT_URI: https://${API_HOST:?Set API_HOST in the deployment env file}/api/v1/platform-connections/slack/callback
+      DISCORD_ENABLED: ${DISCORD_ENABLED:-false}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
+      DISCORD_REDIRECT_URI: https://${API_HOST:?Set API_HOST in the deployment env file}/api/v1/platform-connections/discord/callback
+      DISCORD_GATEWAY_ENABLED: ${DISCORD_GATEWAY_ENABLED:-false}
+      DISCORD_GATEWAY_RETRY_CAPACITY: ${DISCORD_GATEWAY_RETRY_CAPACITY:-1000}
+      DISCORD_GATEWAY_RETRY_INITIAL_DELAY: ${DISCORD_GATEWAY_RETRY_INITIAL_DELAY:-5s}
+      DISCORD_GATEWAY_RETRY_MAX_DELAY: ${DISCORD_GATEWAY_RETRY_MAX_DELAY:-1m}
 
   proxy:
     image: caddy:2-alpine
