@@ -106,7 +106,9 @@ public class AuthService {
             attempt.complete(user.getId(), tokenCryptoService.hash(exchangeCode),
                     now.plus(properties.exchangeCodeTtl()), now);
             return UriComponentsBuilder.fromUriString(attempt.getAppRedirectUri())
-                    .queryParam("code", exchangeCode).build().encode().toUri();
+                    .queryParam("code", exchangeCode)
+                    .queryParam("codeChallenge", attempt.getCodeChallenge())
+                    .build().encode().toUri();
         });
     }
 
