@@ -78,7 +78,22 @@ PICKIP 계정에 Discord 서버(Guild)와 Discord 사용자 계정을 연결합�
 | 웹 보관함 및 원본 메시지 링크 | 정상 표시 |
 | Android 0.1.0 (에뮬레이터) 보관함 및 메시지 상세 | 정상 표시 |
 
-운영 검증에서 발견한 OAuth scope 호환성 문제는 [PR #32](https://github.com/pickip-lab/pickip-backend/pull/32)에서 수정했습니다. 실제 다중 사용자 연결, Android에서 새 OAuth 연결 시작, Gateway 강제 연결 끊김 후 재연결은 별도 검증이 필요합니다.
+운영 검증에서 발견한 OAuth scope 호환성 문제는 [PR #32](https://github.com/pickip-lab/pickip-backend/pull/32)에서 수정했습니다. 당시 실제 다중 사용자 연결, Android OAuth 승인, Gateway 강제 연결 끊김 후 재연결은 검증하지 않았습니다.
+
+### 일반 멤버 연결 검증 (2026-12-24)
+
+| 항목 | 결과 |
+|---|---|
+| 운영 웹의 멤버 전용 OAuth (`identify guilds`) | 정상 승인 |
+| 사용자 소속 서버와 PICKIP 설치 기록의 교집합 표시 | 정상 표시 및 서버 선택 성공 |
+| 선택한 서버의 현재 멤버십·봇 접근 검증 후 연결 | `CONNECTED` 상태 확인 |
+| 동일 사용자 재연결 시 공유 설치 보존 | 설치 ID·연결 시각과 사용자 연결 ID 유지 |
+| 기존 수집 규칙 및 보관함 메시지 | 각 1건 유지 |
+| 일회용 멤버 연결 시도 | 소비 완료 및 임시 사용자·Guild 정보 제거 |
+| 기존 Android 0.1.0 에뮬레이터 | 공용 연결 화면 표시, 취소 후 앱 복귀 성공 |
+| 자동화 테스트 | 두 PICKIP 사용자 설치 공유, 사용자별 Reaction Rule 적용, 설치 자격 증명 유지 및 티켓 재사용 거절 |
+
+실제 OAuth 승인은 기존 서버 관리자 계정에서 멤버 전용 경로로 검증했습니다. 서버 관리 권한이 없는 별도의 실계정 및 Android에서 멤버 OAuth를 끝까지 승인하는 동작은 추가 검증이 필요합니다. [백엔드 PR #34](https://github.com/pickip-lab/pickip-backend/pull/34) · [웹 PR #14](https://github.com/pickip-lab/pickip-web/pull/14)
 
 ## Gateway 운영 상태와 재시도
 
