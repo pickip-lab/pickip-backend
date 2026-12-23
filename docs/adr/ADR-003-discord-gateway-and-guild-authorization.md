@@ -34,7 +34,7 @@ PICKIP의 Slack 어댑터는 서명된 HTTP `reaction_added` Webhook을 수신�
 - Gateway는 장기 WebSocket 연결, heartbeat, 재연결과 resume, 이벤트 순서 및 중복 처리가 필요하다. 이 운영 방식은 Slack HTTP Webhook과 별도로 설계한다.
 - 현재 Gateway 연결은 앱 프로세스 단위로 작동한다. DB 저장이 실패하면 제한된 메모리 대기열에서 같은 이벤트 ID로 재시도하지만, 종료 중이거나 대기열이 가득 찬 경우까지 보장하지 않는다. 운영 검증에서 이 손실 가능성을 확인하고 필요하면 내구성 있는 수신 계층을 추가한다.
 - 운영 Discord 앱에서 봇 설치, 사용자 OAuth 연결, 실제 Reaction 수신, 메시지 저장과 웹·Android 보관함 표시를 검증했다. 검증 중 발견한 사용자 토큰 scope 호환성 문제를 [PR #32](https://github.com/pickip-lab/pickip-backend/pull/32)에서 수정했다. 실제 다중 사용자 및 Gateway 장애 복구 검증은 남아 있다.
-- 봇 설치를 포함한 현재 연결 흐름은 Discord 서버 관리 권한이 필요하다. 봇이 설치된 Guild의 일반 멤버 연결을 지원하려면 사용자 OAuth 흐름을 분리하고 설치 여부 및 멤버 권한을 확인해야 한다.
+- 봇 설치를 포함한 OAuth 흐름에는 Discord 서버 관리 권한이 필요하다. 일반 멤버의 계정 연결은 [ADR-006](ADR-006-discord-installation-and-member-connection.md)에서 별도 흐름으로 설계한다.
 
 ## Sources
 

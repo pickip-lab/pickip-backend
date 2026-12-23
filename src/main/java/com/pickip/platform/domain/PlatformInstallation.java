@@ -63,6 +63,7 @@ public class PlatformInstallation {
     public Long getId() { return id; }
     public PlatformProvider getProvider() { return provider; }
     public String getExternalWorkspaceId() { return externalWorkspaceId; }
+    public String getExternalWorkspaceName() { return externalWorkspaceName; }
     public ConnectionStatus getStatus() { return status; }
     public String getEncryptedCredential() { return encryptedCredential; }
     public String getErrorCode() { return errorCode; }

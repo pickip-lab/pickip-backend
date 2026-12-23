@@ -3,6 +3,7 @@ package com.pickip.auth.config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -38,6 +39,11 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/platform-connections/slack/callback",
                                 "/api/v1/platform-connections/discord/callback",
                                 "/api/v1/platform-connections/mattermost/callback").permitAll()
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/v1/platform-connections/discord/flow/authorize",
+                                "/api/v1/platform-connections/discord/flow/guilds",
+                                "/api/v1/platform-connections/discord/flow/connect",
+                                "/api/v1/platform-connections/discord/flow/cancel").permitAll()
                         .requestMatchers("/api/v1/webhooks/slack/events").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         .anyRequest().authenticated())

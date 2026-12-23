@@ -10,4 +10,5 @@ public record DiscordProperties(@NotBlank String clientId, @NotBlank String clie
                                 @NotBlank String botToken, @NotBlank String redirectUri,
                                 @NotBlank String authorizationUri, @NotBlank String tokenUri,
                                 @NotBlank String currentUserUri, @NotBlank String currentMemberUri,
-                                @NotBlank String botGuildUri) {}
+                                @NotBlank String botGuildUri, @NotBlank String currentGuildsUri,
+                                @NotBlank String botMemberUri) {}

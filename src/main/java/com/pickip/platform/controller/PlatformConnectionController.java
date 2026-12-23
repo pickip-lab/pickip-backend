@@ -4,6 +4,9 @@ import com.pickip.common.exception.ApiException;
 import com.pickip.platform.domain.PlatformProvider;
 import com.pickip.platform.dto.PlatformConnectionResponse;
 import com.pickip.platform.service.PlatformConnectionService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -20,14 +23,49 @@ public class PlatformConnectionController {
 
     @PostMapping("/{provider}/web/authorize")
     public WebAuthorizationResponse authorizeWeb(JwtAuthenticationToken authentication, @PathVariable String provider) {
-        return new WebAuthorizationResponse(service.beginForWeb(userId(authentication), provider(provider)).toString());
+        PlatformProvider platform = provider(provider);
+        Long userId = userId(authentication);
+        return new WebAuthorizationResponse((platform == PlatformProvider.DISCORD
+                ? service.beginDiscordChoice(userId, true) : service.beginForWeb(userId, platform)).toString());
     }
 
     public record WebAuthorizationResponse(String authorizationUrl) {}
 
     @PostMapping("/{provider}/app/authorize")
     public WebAuthorizationResponse authorizeApp(JwtAuthenticationToken authentication, @PathVariable String provider) {
-        return new WebAuthorizationResponse(service.begin(userId(authentication), provider(provider)).toString());
+        PlatformProvider platform = provider(provider);
+        Long userId = userId(authentication);
+        return new WebAuthorizationResponse((platform == PlatformProvider.DISCORD
+                ? service.beginDiscordChoice(userId, false) : service.begin(userId, platform)).toString());
+    }
+
+    public enum DiscordMode { INSTALL, MEMBER }
+    public record DiscordChoiceRequest(@NotNull @Pattern(regexp = "[A-Za-z0-9_-]{43}") String ticket,
+                                       @NotNull DiscordMode mode) {}
+    public record DiscordTicketRequest(@NotNull @Pattern(regexp = "[A-Za-z0-9_-]{43}") String ticket) {}
+    public record DiscordGuildRequest(@NotNull @Pattern(regexp = "[A-Za-z0-9_-]{43}") String ticket,
+                                      @NotNull @Pattern(regexp = "[0-9]{1,20}") String guildId) {}
+    public record DiscordReturnResponse(String returnUrl) {}
+
+    @PostMapping("/discord/flow/authorize")
+    public WebAuthorizationResponse authorizeDiscordFlow(@Valid @RequestBody DiscordChoiceRequest request) {
+        return new WebAuthorizationResponse(service.authorizeDiscordChoice(request.ticket(),
+                request.mode() == DiscordMode.MEMBER).toString());
+    }
+
+    @PostMapping("/discord/flow/guilds")
+    public List<PlatformConnectionService.DiscordGuildOption> discordGuilds(@Valid @RequestBody DiscordTicketRequest request) {
+        return service.discordGuildOptions(request.ticket());
+    }
+
+    @PostMapping("/discord/flow/connect")
+    public DiscordReturnResponse connectDiscordGuild(@Valid @RequestBody DiscordGuildRequest request) {
+        return new DiscordReturnResponse(service.selectDiscordGuild(request.ticket(), request.guildId()).toString());
+    }
+
+    @PostMapping("/discord/flow/cancel")
+    public DiscordReturnResponse cancelDiscordFlow(@Valid @RequestBody DiscordTicketRequest request) {
+        return new DiscordReturnResponse(service.cancelDiscordChoice(request.ticket()).toString());
     }
 
     @GetMapping("/slack/authorize")
