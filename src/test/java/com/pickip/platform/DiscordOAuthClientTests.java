@@ -7,6 +7,8 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -19,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class DiscordOAuthClientTests {
     private static final String GRANT = """
             {"access_token":"user-token","token_type":"Bearer",
-             "scope":"bot identify guilds.members.read","guild":{"id":"123","name":"Guild"}}
+             "scope":"identify guilds.members.read","guild":{"id":"123","name":"Guild"}}
             """;
     private HttpServer server;
     private String base;
@@ -67,8 +69,21 @@ class DiscordOAuthClientTests {
     @Test
     void rejectsGrantWithoutVerifiedGuild() {
         respond("/oauth2/token", 200, """
-                {"access_token":"user-token","token_type":"Bearer","scope":"bot identify guilds.members.read"}
+                {"access_token":"user-token","token_type":"Bearer","scope":"identify guilds.members.read"}
                 """, exchange -> {});
+        server.start();
+        assertThatThrownBy(() -> source().exchange("code"))
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.getCode()).isEqualTo("DISCORD_OAUTH_ERROR"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"identify", "guilds.members.read"})
+    void rejectsGrantMissingRequiredUserScope(String scope) {
+        respond("/oauth2/token", 200, """
+                {"access_token":"user-token","token_type":"Bearer",
+                 "scope":"%s","guild":{"id":"123","name":"Guild"}}
+                """.formatted(scope), exchange -> {});
         server.start();
         assertThatThrownBy(() -> source().exchange("code"))
                 .isInstanceOfSatisfying(ApiException.class, exception ->
