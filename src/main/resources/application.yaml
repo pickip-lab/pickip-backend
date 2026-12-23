@@ -75,6 +75,8 @@ pickip:
       current-user-uri: https://discord.com/api/v10/users/@me
       current-member-uri: https://discord.com/api/v10/users/@me/guilds/{guildId}/member
       bot-guild-uri: https://discord.com/api/v10/guilds/{guildId}
+      current-guilds-uri: https://discord.com/api/v10/users/@me/guilds?limit=200
+      bot-member-uri: https://discord.com/api/v10/guilds/{guildId}/members/{userId}
       capture:
         gateway-enabled: ${DISCORD_GATEWAY_ENABLED:false}
         message-uri: https://discord.com/api/v10/channels/{channelId}/messages/{messageId}

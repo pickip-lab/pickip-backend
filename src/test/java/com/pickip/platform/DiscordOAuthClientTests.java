@@ -113,11 +113,46 @@ class DiscordOAuthClientTests {
                         assertThat(exception.getCode()).isEqualTo("DISCORD_BOT_NOT_INSTALLED"));
     }
 
+    @Test
+    void memberAuthorizationUsesOnlyUserScopesAndVerifiesSelectedMemberWithBot() {
+        respond("/oauth2/token", 200, """
+                {"access_token":"user-token","token_type":"Bearer","scope":"guilds identify"}
+                """, exchange -> {});
+        respond("/users/@me", 200, "{\"id\":\"456\"}", exchange -> {});
+        respond("/users/@me/guilds", 200, "[{\"id\":\"123\"},{\"id\":\"789\"}]", exchange ->
+                userAuthorization.set(exchange.getRequestHeaders().getFirst("Authorization")));
+        respond("/guilds/123", 200, "{\"id\":\"123\",\"name\":\"Guild\"}", exchange -> {});
+        respond("/guilds/123/members/456", 200, "{\"user\":{\"id\":\"456\"}}", exchange ->
+                botAuthorization.set(exchange.getRequestHeaders().getFirst("Authorization")));
+        server.start();
+
+        DiscordOAuthClient client = source();
+        assertThat(client.buildMemberAuthorizationUri("state").toString())
+                .contains("scope=identify%20guilds").doesNotContain("scope=bot", "permissions=", "integration_type=");
+        var grant = client.exchangeMember("code");
+        assertThat(grant.userId()).isEqualTo("456");
+        assertThat(grant.guildIds()).containsExactly("123", "789");
+        assertThat(userAuthorization.get()).isEqualTo("Bearer user-token");
+        assertThat(client.verifyMemberWorkspace("123", grant.userId()).credential()).isEqualTo("bot-secret");
+        assertThat(botAuthorization.get()).isEqualTo("Bot bot-secret");
+    }
+
+    @Test
+    void memberSelectionRejectsUserWhoLeftGuildAfterAuthorization() {
+        respond("/guilds/123", 200, "{\"id\":\"123\",\"name\":\"Guild\"}", exchange -> {});
+        respond("/guilds/123/members/456", 404, "{\"message\":\"Unknown Member\"}", exchange -> {});
+        server.start();
+        assertThatThrownBy(() -> source().verifyMemberWorkspace("123", "456"))
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.getCode()).isEqualTo("DISCORD_GUILD_MEMBERSHIP_REQUIRED"));
+    }
+
     private DiscordOAuthClient source() {
         return new DiscordOAuthClient(new DiscordProperties("client", "secret", "bot-secret",
                 base + "/callback", base + "/authorize", base + "/oauth2/token",
                 base + "/users/@me", base + "/users/@me/guilds/{guildId}/member",
-                base + "/guilds/{guildId}"));
+                base + "/guilds/{guildId}", base + "/users/@me/guilds?limit=200",
+                base + "/guilds/{guildId}/members/{userId}"));
     }
 
     private String readBody(com.sun.net.httpserver.HttpExchange exchange) {

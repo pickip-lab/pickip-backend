@@ -35,7 +35,28 @@ PICKIP 계정에 Discord 서버(Guild)와 Discord 사용자 계정을 연결합�
 
 같은 Discord 사용자·Guild 조합을 서로 다른 PICKIP 계정에 동시에 연결할 수 없습니다. 한 사용자가 연결을 해제해도 다른 사용자의 연결과 저장한 메시지는 유지됩니다. 마지막 사용자 연결을 해제하면 저장된 봇 토큰을 지웁니다. 이는 Discord 서버에서 봇을 제거하는 작업은 아닙니다.
 
-현재 연결 흐름은 Discord의 봇 설치 권한이 포함된 OAuth 승인을 이용하므로 서버 관리 권한이 있는 사용자가 Guild를 선택할 수 있습니다. 이미 봇이 설치된 Guild의 일반 멤버가 직접 연결하는 흐름은 별도 지원이 필요합니다.
+웹과 앱의 Discord 연결 버튼은 공용 브라우저 화면으로 이동합니다. 서버 관리자는 새 서버에 봇을 설치할 수 있고, 일반 멤버는 **이미 설치된 서버 연결**을 선택할 수 있습니다.
+
+### 일반 멤버 연결
+
+1. PICKIP에 로그인한 사용자가 웹 또는 앱의 Discord 연결을 시작합니다.
+2. 이미 설치된 서버 연결을 선택하면 `identify guilds` scope만 있는 Discord OAuth로 이동합니다. Discord 서버 관리 권한은 필요하지 않습니다.
+3. 서버는 OAuth 사용자 ID 및 해당 사용자의 Guild 목록을 조회합니다. PICKIP에 설치 기록이 있는 Guild만 선택 목록에 표시합니다. 사용자 Access Token과 Refresh Token은 저장하지 않습니다.
+4. 사용자가 Guild를 선택하면 현재 봇의 Guild 접근 및 해당 사용자의 멤버십을 Discord API로 재확인합니다. 성공하면 같은 설치의 자격 증명을 재사용하고 사용자별 연결을 저장합니다.
+5. 웹 또는 앱의 기존 callback으로 복귀합니다. 연결과 저장한 메시지, 수집 규칙은 PICKIP 사용자마다 관리합니다.
+
+서버 선택 과정에 사용하는 일회용 티켓은 URL fragment와 POST 본문으로 전달하며, DB에는 해시를 보관합니다. 각 단계에서 티켓을 교체하고 10분 이내에 처리해야 합니다. 일반 멤버의 선택이 완료되면 임시 Guild 목록 및 Discord 사용자 ID를 제거합니다. 봇이 제거된 서버, OAuth 승인 이후 탈퇴한 사용자, 다른 PICKIP 계정에 연결된 Discord 사용자는 연결할 수 없습니다.
+
+| 브라우저 연동 API | 역할 |
+|---|---|
+| `POST /api/v1/platform-connections/discord/web/authorize` | 웹 인증 요청 시작 |
+| `POST /api/v1/platform-connections/discord/app/authorize` | 앱 인증 요청 시작 |
+| `POST /api/v1/platform-connections/discord/flow/authorize` | 일회용 티켓으로 설치 또는 멤버 OAuth 시작 |
+| `POST /api/v1/platform-connections/discord/flow/guilds` | 멤버 OAuth를 완료한 사용자의 선택 가능한 Guild 조회 |
+| `POST /api/v1/platform-connections/discord/flow/connect` | 선택한 Guild의 사용자 연결 |
+| `POST /api/v1/platform-connections/discord/flow/cancel` | 인증 시작 또는 서버 선택 취소 |
+
+기존 `GET /api/v1/platform-connections/discord/authorize`는 봇 설치 OAuth 흐름을 유지합니다.
 
 ## Reaction 수집
 
