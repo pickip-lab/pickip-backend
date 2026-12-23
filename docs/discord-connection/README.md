@@ -30,6 +30,7 @@ PICKIP 계정에 Discord 서버(Guild)와 Discord 사용자 계정을 연결합�
 1. PICKIP Access Token으로 `GET /api/v1/platform-connections/discord/authorize`를 요청하고 응답의 `Location`으로 이동합니다.
 2. Discord에서 봇 설치와 사용자 권한을 승인합니다. 서버는 일회용 `state`와 Discord의 `iss`를 검증합니다.
 3. `GET /api/v1/platform-connections/discord/callback`에서 code를 교환합니다. 토큰 응답의 Guild ID, `/users/@me`의 사용자 ID, 해당 Guild의 사용자 멤버 정보, 봇의 Guild 접근을 확인합니다.
+   Discord는 토큰의 scope에 `bot`을 반환하지 않으므로 사용자 scope인 `identify`, `guilds.members.read`를 검증하고 봇 설치는 Guild 응답과 봇의 실제 접근 권한으로 확인합니다.
 4. 성공하면 앱 callback으로 `provider=discord`와 `connectionId`만 전달합니다. 연결 목록에서 상태를 조회합니다.
 
 같은 Discord 사용자·Guild 조합을 서로 다른 PICKIP 계정에 동시에 연결할 수 없습니다. 한 사용자가 연결을 해제해도 다른 사용자의 연결과 저장한 메시지는 유지됩니다. 마지막 사용자 연결을 해제하면 저장된 봇 토큰을 지웁니다. 이는 Discord 서버에서 봇을 제거하는 작업은 아닙니다.

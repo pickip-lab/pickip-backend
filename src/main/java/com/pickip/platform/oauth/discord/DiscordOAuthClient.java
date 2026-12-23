@@ -5,6 +5,8 @@ import com.pickip.platform.config.DiscordProperties;
 import com.pickip.platform.domain.ConnectedWorkspace;
 import com.pickip.platform.domain.PlatformProvider;
 import com.pickip.platform.oauth.PlatformOAuthClient;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -27,6 +29,7 @@ import static org.springframework.http.HttpStatus.FORBIDDEN;
 @Component
 @ConditionalOnProperty(prefix = "pickip.platform.discord", name = "enabled", havingValue = "true")
 public class DiscordOAuthClient implements PlatformOAuthClient {
+    private static final Logger log = LoggerFactory.getLogger(DiscordOAuthClient.class);
     private static final String SCOPES = "bot identify guilds.members.read";
     private static final String BOT_PERMISSIONS = "66560"; // VIEW_CHANNEL | READ_MESSAGE_HISTORY
 
@@ -62,16 +65,16 @@ public class DiscordOAuthClient implements PlatformOAuthClient {
         if (grant == null || !"Bearer".equalsIgnoreCase(grant.tokenType())
                 || blank(grant.accessToken()) || grant.guild() == null
                 || !snowflake(grant.guild().id()) || !hasRequiredScopes(grant.scope())) {
-            throw invalidGrant();
+            throw invalidGrant("token_grant");
         }
 
         DiscordUserResponse user = currentUser(grant.accessToken());
-        if (user == null || !snowflake(user.id())) throw invalidGrant();
+        if (user == null || !snowflake(user.id())) throw invalidGrant("user_identity");
         verifyMember(grant.accessToken(), grant.guild().id(), user.id());
         DiscordGuildResponse guild = verifyBotGuild(grant.guild().id());
         String name = blank(guild.name()) ? grant.guild().name() : guild.name();
         if (blank(name)) name = guild.id();
-        if (name.length() > 255) throw invalidGrant();
+        if (name.length() > 255) throw invalidGrant("guild_name");
         return new ConnectedWorkspace(guild.id(), name, user.id(), properties.botToken());
     }
 
@@ -86,7 +89,7 @@ public class DiscordOAuthClient implements PlatformOAuthClient {
                     .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                     .body(form).retrieve().body(DiscordOAuthResponse.class);
         } catch (RestClientException exception) {
-            throw invalidGrant();
+            throw invalidGrant("token_exchange");
         }
     }
 
@@ -96,7 +99,7 @@ public class DiscordOAuthClient implements PlatformOAuthClient {
                     .headers(headers -> headers.setBearerAuth(token))
                     .retrieve().body(DiscordUserResponse.class);
         } catch (RestClientException exception) {
-            throw invalidGrant();
+            throw invalidGrant("current_user");
         }
     }
 
@@ -106,16 +109,16 @@ public class DiscordOAuthClient implements PlatformOAuthClient {
                     .headers(headers -> headers.setBearerAuth(token))
                     .retrieve().body(DiscordMemberResponse.class);
             if (member == null || member.user() == null || !userId.equals(member.user().id())) {
-                throw invalidGrant();
+                throw invalidGrant("member_identity");
             }
         } catch (RestClientResponseException exception) {
             if (exception.getStatusCode().value() == 404) {
                 throw new ApiException(FORBIDDEN, "DISCORD_GUILD_MEMBERSHIP_REQUIRED",
                         "선택한 Discord 서버의 멤버만 연결할 수 있습니다.");
             }
-            throw invalidGrant();
+            throw invalidGrant("guild_member");
         } catch (RestClientException exception) {
-            throw invalidGrant();
+            throw invalidGrant("guild_member");
         }
     }
 
@@ -124,24 +127,24 @@ public class DiscordOAuthClient implements PlatformOAuthClient {
             DiscordGuildResponse guild = client.get().uri(properties.botGuildUri(), guildId)
                     .headers(headers -> headers.set("Authorization", "Bot " + properties.botToken()))
                     .retrieve().body(DiscordGuildResponse.class);
-            if (guild == null || !guildId.equals(guild.id())) throw invalidGrant();
+            if (guild == null || !guildId.equals(guild.id())) throw invalidGrant("bot_guild_identity");
             return guild;
         } catch (RestClientResponseException exception) {
             if (exception.getStatusCode().value() == 403 || exception.getStatusCode().value() == 404) {
                 throw new ApiException(CONFLICT, "DISCORD_BOT_NOT_INSTALLED",
                         "선택한 Discord 서버에서 PICKIP 봇을 확인할 수 없습니다.");
             }
-            throw invalidGrant();
+            throw invalidGrant("bot_guild");
         } catch (RestClientException exception) {
-            throw invalidGrant();
+            throw invalidGrant("bot_guild");
         }
     }
 
     private boolean hasRequiredScopes(String granted) {
         if (blank(granted)) return false;
         List<String> scopes = Arrays.asList(granted.trim().split("\\s+"));
-        return scopes.contains("bot") && scopes.contains("identify")
-                && scopes.contains("guilds.members.read");
+        // Discord handles bot installation independently from the user access token scopes.
+        return scopes.contains("identify") && scopes.contains("guilds.members.read");
     }
 
     private boolean snowflake(String id) {
@@ -150,7 +153,8 @@ public class DiscordOAuthClient implements PlatformOAuthClient {
 
     private boolean blank(String value) { return value == null || value.isBlank(); }
 
-    private ApiException invalidGrant() {
+    private ApiException invalidGrant(String stage) {
+        log.warn("Discord OAuth verification failed at {}", stage);
         return new ApiException(BAD_GATEWAY, "DISCORD_OAUTH_ERROR", "Discord 서버 연결 결과를 확인하지 못했습니다.");
     }
 }
